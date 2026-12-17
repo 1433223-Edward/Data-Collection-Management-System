@@ -1,0 +1,839 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>洛阳 · 触觉数据采集兼职与入门练习</title>
+<style>
+* {
+  box-sizing: border-box;
+}
+:root {
+  --accent: #007d70;
+  --bg: #f3f6f8;
+  --surface: #fff;
+  --line: #dde5eb;
+  --text: #162836;
+  --muted: #617382;
+  --light: color-mix(in srgb, var(--accent) 9%, var(--surface));
+  --blue: #4579d0;
+  --gold: #c88025;
+  color-scheme: light;
+  font:
+    14px/1.65 Inter,
+    'Segoe UI',
+    'PingFang SC',
+    'Microsoft YaHei',
+    sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  font-variant-numeric: tabular-nums;
+}
+:root.dark {
+  --bg: #101921;
+  --surface: #1b2934;
+  --line: #324555;
+  --text: #e5edf4;
+  --muted: #a0b3c1;
+  --accent: #49caba;
+  --blue: #80a9f1;
+  color-scheme: dark;
+}
+body,
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: 24px;
+  letter-spacing: -0.6px;
+}
+h2 {
+  font-size: 17px;
+}
+h3 {
+  font-size: 15px;
+}
+p + p {
+  margin-top: 10px;
+}
+a {
+  color: var(--accent);
+  text-decoration: none;
+  cursor: pointer;
+}
+a:hover {
+  text-decoration: underline;
+}
+button,
+input,
+select,
+textarea,
+.btn {
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  max-width: 100%;
+  min-width: 0;
+  transition: 0.15s;
+}
+button,
+.btn {
+  cursor: pointer;
+  white-space: nowrap;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+button:hover,
+.btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  text-decoration: none;
+}
+button:disabled {
+  opacity: 0.48;
+  cursor: default;
+}
+.primary,
+.primary:hover {
+  background: #00796c;
+  color: white;
+  border-color: #00796c;
+}
+.primary:hover {
+  background: #00675c;
+}
+input:focus,
+select:focus,
+textarea:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+input[type='checkbox'],
+input[type='radio'] {
+  accent-color: var(--accent);
+  width: 17px;
+  height: 17px;
+  vertical-align: middle;
+  margin: 2px 5px;
+}
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+}
+label:has(input[type='checkbox']),
+label:has(input[type='radio']) {
+  flex-direction: row;
+  align-items: center;
+}
+textarea {
+  min-height: 96px;
+  resize: vertical;
+}
+img,
+video {
+  max-width: 100%;
+  border-radius: 8px;
+}
+video {
+  width: 100%;
+  background: black;
+}
+.muted,
+small,
+footer {
+  color: var(--muted);
+  font-size: 13px;
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 6px;
+  padding: 2px 8px;
+  background: var(--light);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+.panel,
+dialog {
+  background: var(--surface);
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  padding: 20px;
+  min-width: 0;
+  box-shadow: 0 2px 4px #152d4403;
+}
+.stack,
+#page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 16px;
+}
+.grid > * {
+  min-width: 0;
+}
+.toolbar,
+header,
+footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+header,
+footer {
+  justify-content: space-between;
+}
+footer {
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+.grow {
+  flex: 1;
+}
+.scroll {
+  overflow: auto;
+  margin-top: 14px;
+  max-width: 100%;
+}
+table {
+  border-collapse: collapse;
+  text-align: left;
+  width: 100%;
+  white-space: nowrap;
+  font-size: 13px;
+}
+th,
+td {
+  padding: 12px 11px;
+  border-bottom: 1px solid var(--line);
+}
+th {
+  background: var(--bg);
+  color: var(--muted);
+  font-weight: 500;
+  cursor: pointer;
+}
+td {
+  max-width: 450px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+td:last-child {
+  max-width: none;
+}
+td button {
+  padding: 4px 9px;
+  font-size: 13px;
+  margin-right: 5px;
+}
+tbody tr:hover {
+  background: var(--light);
+}
+.empty,
+.loading {
+  text-align: center;
+  padding: 40px;
+  color: var(--muted);
+}
+dialog {
+  width: min(620px, 94vw);
+  max-height: 90dvh;
+  padding: 0;
+}
+dialog::backdrop {
+  background: #081a2f80;
+}
+dialog header {
+  position: sticky;
+  top: 0;
+  padding: 12px 20px;
+  z-index: 2;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+dialog section {
+  padding: 20px;
+  overflow-wrap: anywhere;
+}
+dialog header button {
+  border: 0;
+  font-size: 20px;
+}
+dialog section .stack {
+  gap: 12px;
+}
+.toast {
+  position: fixed;
+  bottom: 12vh;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 12px 20px;
+  background: #162838;
+  color: white;
+  border-radius: 12px;
+  z-index: 100;
+  width: max-content;
+  max-width: 90vw;
+}
+.rail {
+  background: #122736;
+  color: #bfd0db;
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: 218px;
+  display: flex;
+  flex-direction: column;
+  padding: 24px 14px 16px;
+  overflow: auto;
+  z-index: 9;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-size: 20px;
+  font-weight: 750;
+  letter-spacing: 0.6px;
+}
+.rail .brand {
+  padding: 0 10px 23px;
+  color: white;
+}
+.brand svg,
+.brand img {
+  width: 36px;
+  height: 36px;
+}
+.brand small {
+  display: block;
+  font-size: 10px;
+  line-height: 1.1;
+  letter-spacing: 1px;
+  color: #95b2c1;
+  font-weight: 400;
+}
+.rail a,
+.bottom a {
+  display: flex;
+  gap: 13px;
+  align-items: center;
+  padding: 10px 14px;
+  color: inherit;
+  border-radius: 8px;
+  white-space: nowrap;
+  margin: 1px 0;
+  text-decoration: none;
+}
+.rail a.active {
+  background: #1c514f;
+  color: #84f1d5;
+}
+.rail a:hover {
+  background: #ffffff12;
+}
+.rail b {
+  padding: 15px 14px 6px;
+  font-size: 11px;
+  color: #829ead;
+  letter-spacing: 2px;
+  font-weight: 500;
+}
+.icon {
+  width: 19px;
+  height: 19px;
+  flex: none;
+  vertical-align: middle;
+}
+.rail .foot {
+  font-size: 12px;
+  margin-top: auto;
+  padding: 22px 12px 0;
+  color: #93afbf;
+}
+.work {
+  margin-left: 218px;
+}
+.topbar {
+  padding: 13px 3%;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.topbar button {
+  padding: 8px;
+}
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  background: var(--light);
+  color: var(--accent);
+  border-radius: 50%;
+}
+main {
+  max-width: 1660px;
+  margin: auto;
+  padding: 24px 3% 56px;
+}
+.heading {
+  margin-bottom: 20px;
+}
+.mobile,
+.bottom {
+  display: none;
+}
+.student {
+  max-width: 820px;
+  margin: auto;
+}
+.student main {
+  padding-bottom: 110px;
+}
+.student .topbar {
+  background: none;
+  border: none;
+}
+.student .bottom {
+  display: flex;
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(820px, 100%);
+  background: var(--surface);
+  padding: 6px 0 calc(6px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  justify-content: space-around;
+  z-index: 5;
+}
+.bottom a {
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px 16px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.bottom a.active {
+  color: var(--accent);
+  font-weight: bold;
+}
+.sign {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  padding: 24px;
+  background: radial-gradient(ellipse at 15% 0, #007d7015, transparent 65%), var(--bg);
+}
+.sign > .panel {
+  width: min(416px, 100%);
+  padding: 32px;
+  box-shadow: 0 18px 80px #0a29350d;
+}
+.sign .brand {
+  margin-bottom: 20px;
+}
+.sign label {
+  font-size: 14px;
+}
+.sign input,
+.sign button {
+  padding: 11px;
+}
+.welcome {
+  padding: 26px;
+  background: #133344;
+  color: white;
+  border-radius: 14px;
+  overflow: hidden;
+  position: relative;
+}
+.welcome p {
+  color: #bcdbdb;
+  margin: 8px 0 18px;
+}
+.welcome .btn {
+  color: #143c42;
+  background: white;
+}
+.metric strong {
+  display: block;
+  font-size: clamp(24px, 2.1vw, 35px);
+  line-height: 1.35;
+  margin: 9px 0;
+  letter-spacing: -1px;
+}
+.metric small {
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.metric .icon {
+  color: var(--accent);
+}
+.meters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
+  gap: 16px;
+}
+.chart {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.bar {
+  height: 7px;
+  background: var(--bg);
+  border-radius: 5px;
+  overflow: hidden;
+}
+.bar i {
+  height: 100%;
+  display: block;
+  border-radius: 5px;
+  background: var(--accent);
+}
+.rowitem {
+  border-bottom: 1px solid var(--line);
+  padding: 12px 0;
+}
+.rowitem:last-child {
+  border: none;
+}
+.prose {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.9;
+}
+.prose p {
+  white-space: normal;
+}
+@media (max-width: 1100px) {
+  .split {
+    grid-template-columns: 1fr;
+  }
+  .meters {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 900px) {
+  .work {
+    margin: 0;
+  }
+  .rail {
+    display: none;
+  }
+  .rail.open {
+    display: flex;
+    box-shadow: 0 0 0 100vw #0006;
+  }
+  .mobile {
+    display: flex;
+  }
+  .desktop {
+    display: none;
+  }
+  .topbar {
+    gap: 8px;
+  }
+  .topbar strong {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .student .scroll {
+    max-width: 100%;
+  }
+}
+@media (max-width: 600px) {
+  main {
+    padding: 16px 14px 70px;
+  }
+  .panel {
+    padding: 14px;
+    border-radius: 11px;
+  }
+  .meters,
+  .grid,
+  .split,
+  .stack,
+  #page {
+    gap: 11px;
+  }
+  .heading {
+    margin-bottom: 14px;
+  }
+  h1 {
+    font-size: 21px;
+  }
+  h2 {
+    font-size: 16px;
+  }
+  .toolbar {
+    gap: 7px;
+  }
+  .toolbar input[type='search'] {
+    width: 130px;
+    flex: 1;
+  }
+  .toolbar .grow {
+    display: none;
+  }
+  .sign {
+    padding: 12px;
+  }
+  .sign > .panel {
+    padding: 22px;
+  }
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+    max-width: 100%;
+  }
+  button,
+  .btn {
+    min-height: 40px;
+  }
+  td,
+  th {
+    padding: 10px 7px;
+  }
+  .metric strong {
+    font-size: 23px;
+  }
+  .metric small {
+    font-size: 11px;
+  }
+  .topbar .avatar {
+    display: none;
+  }
+  .topbar {
+    padding: 10px 14px;
+  }
+  dialog section {
+    padding: 14px;
+  }
+}
+
+main{max-width:870px;padding-top:18px}
+header{padding:6px 2px 10px}
+header strong{letter-spacing:.04em}
+h1{font-size:clamp(24px,5vw,36px);line-height:1.32}
+.welcome{padding:34px;isolation:isolate}
+.welcome p{max-width:28em}
+.welcome svg{position:absolute;right:2%;top:4%;height:94%;z-index:-1}
+.welcome .link{color:#b1f2e4;margin-left:16px}
+.panel p{line-height:1.8}
+.slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.slots b{display:block;color:var(--accent)}
+details{border-bottom:1px solid var(--line);padding:12px 0}
+summary{cursor:pointer;font-weight:550}
+details p{margin-top:6px;color:var(--muted)}
+fieldset{border:0;min-width:0;padding:0;margin:0}
+legend{font-weight:600;margin-bottom:9px}
+fieldset label{flex-direction:row;align-items:center;padding:7px 0}
+input[type=radio]{flex-shrink:0}
+output{color:var(--accent)}
+footer{justify-content:space-between}
+@media(max-width:680px){.welcome{padding:22px}.welcome svg{opacity:.14;right:-80px}.slots{font-size:12px}.slots b{font-size:14px}}
+</style>
+</head>
+<body>
+<main class="stack">
+<header><strong>DCMS　洛阳采集中心</strong><button id="theme">深色模式</button></header>
+<section class="welcome">
+<svg aria-hidden="true" viewBox="0 0 260 230">
+<defs><pattern id="lattice" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="7" cy="7" r="1" fill="#439b9c"/></pattern></defs>
+<rect width="260" height="230" fill="url(#lattice)"/>
+<g fill="none" stroke="#78dccb" stroke-width="2" stroke-linejoin="round">
+<path d="M99 205 49 125Q44 105 61 113L90 144 68 55Q67 40 82 46L108 116 101 30Q104 14 117 24L130 112 136 35Q143 21 152 34L151 118 170 62Q182 52 186 66L174 144 163 205Z" fill="#19454e"/>
+<path d="M90 144 108 116 130 112 151 118 174 144 129 166 90 144M129 166 99 205M129 166 163 205"/>
+</g>
+<g fill="#88f5d1"><circle cx="90" cy="144" r="5"/><circle cx="108" cy="116" r="5"/><circle cx="130" cy="112" r="5"/><circle cx="151" cy="118" r="5"/><circle cx="174" cy="144" r="5"/><circle cx="129" cy="166" r="6"/></g>
+</svg>
+<h1>触觉数据采集兼职</h1>
+<p>在授权区域佩戴触觉手套，按任务说明完成日常动作，让相机和传感器同步记录操作过程。</p>
+<a class="btn" href="http://127.0.0.1:8000/#apply">在线报名 ↗</a><a class="link" href="#salary">先算算收入 ↓</a>
+</section>
+<section class="panel stack">
+<h2>根据课表选择可用时段</h2>
+<div class="slots"><div><b>早班</b>08:30–12:30</div><div><b>中班</b>12:30–17:30</div><div><b>晚班</b>17:30–22:30</div></div>
+<p>报名后等待审核。完成授权课程、线上考试及现场实操验收后，再提交可用时间。正式班次以发布和双方确认为准。</p>
+<p class="muted">需要能按约到场、遵守保密要求并及时报告异常。如有课程冲突，可提前说明临时班意愿。</p>
+</section>
+<section id="salary"></section>
+<section class="panel">
+<h2>参与前常见问题</h2>
+<details open><summary>到场五小时就按五小时发工资吗？</summary><p>单整班按标准时长算津贴。同日多段含整班时，各段登记分钟都计津贴，录制奖励和绩效按全天合算。纯临时班只按计薪有效时长付费。质检有延迟时，暂算金额会更新。</p></details>
+<details><summary>手套不舒服或设备异常怎么办？</summary><p>暂停操作，及时告知领班，按现场安排处理。不要自行拆修或继续带故障录制。</p></details>
+<details><summary>可以拍摄并分享工作画面吗？</summary><p>请遵守现场保密要求，未经授权不得拍摄、复制或转发任务和采集资料。</p></details>
+</section>
+<form class="panel stack" id="exercise">
+<h2>入门练习</h2>
+<p class="muted">在本机练习，结果不会上传。正式考试请登录系统完成。</p>
+<fieldset><legend>如果课表有变，已确认的班次无法到场，应如何处理？</legend>
+<label><input type="radio" name="schedule" required value="1">尽早告知领班并申请调整</label>
+<label><input type="radio" name="schedule" value="0">自行找人代班，无须沟通</label></fieldset>
+<fieldset><legend>上传完成后，全部上传时间都会通过质检吗？</legend>
+<label><input type="radio" name="quality" required value="0">会，上传成功就是通过</label>
+<label><input type="radio" name="quality" value="1">需要等待质检结果</label></fieldset>
+<div class="toolbar"><button class="primary">检查答案</button><button type="reset">重新练习</button></div>
+<output aria-live="polite"></output>
+</form>
+<footer>公开入门资料 · V2 试算示例<a href="http://127.0.0.1:8000/#apply" class="btn primary">在线报名 ↗</a></footer>
+</main>
+<script>
+// Offline V2 estimate uses integer micro-hours and the public rules embedded at build time.
+// Offline V2 estimate uses integer micro-hours and the public rules embedded at build time.
+function payPublic(el, rule, server, admin = false) {
+  el.innerHTML = `<section class="panel stack">
+  <h2>薪资模拟器</h2>
+  <div class="grid">
+    <label>计薪日<select name="holiday"><option value="0">工作日</option><option value="1">周末及节假日</option></select></label>
+    <label>班型<select name="kind"><option>早班</option><option selected>中班</option><option>晚班</option><option>临时班</option><option>多整班</option><option>整班＋临时</option></select></label>
+    <label><span data-duration>实际到场（小时）</span><input name="hours" value="5" type="number" min="0" max="24" step=".01"></label>
+    <label>上传（小时）<input name="uploaded" value="3" type="number" min="0" max="24" step=".01"></label>
+    <label>严格有效率（%）<input name="rate" value="70" type="number" min="0" max="100" step=".01"></label>
+    <label>仅因触觉被排除（小时）<input name="gap" value="0" min="0" max="24" type="number" step=".01"></label>
+  </div>
+  <div aria-live="polite" class="stack"></div>
+  <small class="muted">按 ${rule.model} 估算，方案 B 按 ${+rule.comp * 100}% 折算触觉差额。实际工资以核对后的结算记录为准。</small>
+  </section>`
+  function offline(d) {
+    // All input controls accept two decimal places. V2 defaults have integer rates.
+    const unit = 100000000n,
+      cents = (v) => BigInt(Math.round(+v * 100))
+    const u = cents(d.uploaded) * 1000000n,
+      e = (u * cents(d.rate)) / 10000n
+    const b = e + (cents(d.gap) * 1000000n * cents(rule.comp)) / 100n
+    const money = (n) => (Number((n + 500000n) / 1000000n) / 100).toFixed(2)
+    const rate = (k) => BigInt(rule[k][+d.holiday]),
+      pos = (x) => (x > 0n ? x : 0n)
+    const hours = d.kind === '早班' ? 4n : d.kind === '临时班' ? 0n : 5n
+    const base = d.minutes ? (rate('base') * BigInt(d.minutes) * unit) / 60n : rate('base') * hours * unit
+    const bonus = hours
+      ? u * rate('upload1') + pos(u - 2n * unit) * (rate('upload2') - rate('upload1'))
+      : 0n
+    const perf = (x) =>
+      hours
+        ? x * rate('tier1') +
+          pos(x - unit) * (rate('tier2') - rate('tier1')) +
+          pos(x - 2n * unit) * (rate('tier3') - rate('tier2'))
+        : x * rate('temp')
+    return {
+      base: money(base),
+      bonus: money(bonus),
+      performance: money(perf(b)),
+      plan_a: money(base + bonus + perf(e)),
+      plan_b: money(base + bonus + perf(b)),
+      total: money(base + bonus + perf(b)),
+      strict: Number(e) / 1e8,
+      effective: Number(b) / 1e8,
+      basis: 'B',
+    }
+  }
+  const out = el.querySelector('[aria-live]'),
+    field = (k) => el.querySelector('[name="' + k + '"]')
+  let seq = 0,
+    timer
+  async function update() {
+    let ticket = ++seq
+    if ([...el.querySelectorAll('input')].some((i) => i.value === '' || !i.validity.valid)) {
+      out.textContent = '请填写有效数值，保留至多两位小数'
+      return
+    }
+    const data = {
+      holiday: !!+field('holiday').value,
+      kind: field('kind').value,
+      uploaded: field('uploaded').value,
+      rate: field('rate').value,
+      gap: field('gap').value,
+    }
+    if (+data.gap > +data.uploaded * (1 - data.rate / 100) + 1e-10) {
+      out.textContent = '触觉差额不能超过未严格通过的上传时长'
+      return
+    }
+    const multi = ['多整班', '整班＋临时'].includes(data.kind)
+    if (multi) data.minutes = +field('hours').value
+    const duration = multi ? data.minutes / 60 : +field('hours').value
+    try {
+      const r = server ? await server(data) : offline(data)
+      if (ticket !== seq) return
+      out.innerHTML = `<div class="toolbar"><strong style="font-size:1.7rem;color:var(--accent)">¥${r.total}</strong><span>方案 ${r.basis} · 时薪 ${duration ? (+r.total / duration).toFixed(2) : '—'} 元</span></div>
+      <div class="toolbar"><span>整班津贴 ${r.base}</span><span>上传奖励 ${r.bonus}</span><span>有效绩效 ${r.performance}</span></div>
+      <div>严格通过 ${(+r.strict).toFixed(3)} h · A 工资 ¥${r.plan_a}</div>
+      <div>补偿计薪 ${(+r.effective).toFixed(3)} h · B 工资 ¥${r.plan_b}</div>`
+      if (admin) {
+        const costs = r.curve || []
+        out.insertAdjacentHTML(
+          'beforeend',
+          `<p>单位严格有效成本 ${+r.strict ? (r.total / r.strict).toFixed(2) : '—'} 元/h</p>`,
+        )
+        if (costs.length)
+          out.insertAdjacentHTML(
+            'beforeend',
+            `<div class="muted">严格有效率 10% 至 100% 时的单位成本（无触觉差额）</div>
+        <svg style="width:100%;max-width:740px" viewBox="0 0 550 154"><polyline fill="none" stroke="var(--accent)" stroke-width="2" points="${costs.map((y, i) => 29 + 54 * i + ',' + (118 - (y / Math.max(...costs, 1)) * 94)).join(' ')}"/>
+        ${costs.map((y, i) => `<text fill="currentColor" font-size="11" text-anchor="middle" x="${29 + 54 * i}" y="${110 - (y / Math.max(...costs, 1)) * 94}">${(+y).toFixed(1)}</text><text x="${29 + 54 * i}" y="144" font-size="11" text-anchor="middle" fill="currentColor">${(i + 1) * 10}%</text>`).join('')}</svg>`,
+          )
+      }
+    } catch (e) {
+      if (ticket === seq) out.textContent = e.message
+    }
+  }
+  el.oninput = (e) => {
+    if (e.target.name === 'kind') {
+      const kind = e.target.value
+      const multi = ['多整班', '整班＋临时'].includes(kind)
+      el.querySelector('[data-duration]').textContent = multi ? '各段合计（分钟）' : '实际到场（小时）'
+      Object.assign(field('hours'), {
+        min: multi ? 1 : 0, max: multi ? 1440 : 24, step: multi ? 1 : 0.01,
+        value: { 早班: 4, 临时班: 2, 多整班: 540, '整班＋临时': 450 }[kind] ?? 5,
+      })
+    }
+    clearTimeout(timer)
+    timer = setTimeout(update, 150)
+  }
+  update()
+}
+
+payPublic(document.querySelector('#salary'),{"model": "V2", "basis": "B", "comp": "0.8", "base": [6, 8], "upload1": [2, 3], "upload2": [3, 4], "tier1": [15, 15], "tier2": [25, 30], "tier3": [30, 35], "temp": [30, 35], "legacyBase": [35, 50], "legacyBonus": [15, 20], "legacyStep": [5, 6], "floor": 10, "cap": 30, "threshold": 3, "holidays": [], "workdays": []})
+const theme=document.querySelector('#theme')
+theme.onclick=()=>theme.textContent=document.documentElement.classList.toggle('dark')?'浅色模式':'深色模式'
+const quiz=document.querySelector('#exercise'),out=quiz.querySelector('output')
+quiz.onsubmit=e=>{
+  e.preventDefault()
+  const data=new FormData(quiz)
+  const pass=+data.get('schedule') + +data.get('quality')
+  out.textContent='答对 '+pass+' / 2 题。'+(pass===2?'已掌握基本规则。':'请记得提前协调班次，上传后还需要质检。')
+}
+quiz.onreset=()=>out.textContent=''
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "correlation_id": "demo-analytics-error-401",
+  "error": {
+    "code": "SESSION_INVALID",
+    "details": {},
+    "message": "session is missing, invalid, or expired",
+    "retryable": false
+  },
+  "log_id": "14f2a67a871cb62f0b43003b677dbd50",
+  "success": false
+}

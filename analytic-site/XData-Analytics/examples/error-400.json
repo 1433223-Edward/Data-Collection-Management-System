@@ -1,0 +1,13 @@
+{
+  "correlation_id": "demo-analytics-error-400",
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "details": {
+      "field": "grain"
+    },
+    "message": "collector contributions require daily grouping",
+    "retryable": false
+  },
+  "log_id": "f507592c0c9f835de228fbc8e6afaff6",
+  "success": false
+}

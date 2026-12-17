@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>洛阳 · 触觉数据采集兼职与入门练习</title>
+<style>
+<!--style-->
+main{max-width:870px;padding-top:18px}
+header{padding:6px 2px 10px}
+header strong{letter-spacing:.04em}
+h1{font-size:clamp(24px,5vw,36px);line-height:1.32}
+.welcome{padding:34px;isolation:isolate}
+.welcome p{max-width:28em}
+.welcome svg{position:absolute;right:2%;top:4%;height:94%;z-index:-1}
+.welcome .link{color:#b1f2e4;margin-left:16px}
+.panel p{line-height:1.8}
+.slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.slots b{display:block;color:var(--accent)}
+details{border-bottom:1px solid var(--line);padding:12px 0}
+summary{cursor:pointer;font-weight:550}
+details p{margin-top:6px;color:var(--muted)}
+fieldset{border:0;min-width:0;padding:0;margin:0}
+legend{font-weight:600;margin-bottom:9px}
+fieldset label{flex-direction:row;align-items:center;padding:7px 0}
+input[type=radio]{flex-shrink:0}
+output{color:var(--accent)}
+footer{justify-content:space-between}
+@media(max-width:680px){.welcome{padding:22px}.welcome svg{opacity:.14;right:-80px}.slots{font-size:12px}.slots b{font-size:14px}}
+</style>
+</head>
+<body>
+<main class="stack">
+<header><strong>DCMS　洛阳采集中心</strong><button id="theme">深色模式</button></header>
+<section class="welcome">
+<svg aria-hidden="true" viewBox="0 0 260 230">
+<defs><pattern id="lattice" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="7" cy="7" r="1" fill="#439b9c"/></pattern></defs>
+<rect width="260" height="230" fill="url(#lattice)"/>
+<g fill="none" stroke="#78dccb" stroke-width="2" stroke-linejoin="round">
+<path d="M99 205 49 125Q44 105 61 113L90 144 68 55Q67 40 82 46L108 116 101 30Q104 14 117 24L130 112 136 35Q143 21 152 34L151 118 170 62Q182 52 186 66L174 144 163 205Z" fill="#19454e"/>
+<path d="M90 144 108 116 130 112 151 118 174 144 129 166 90 144M129 166 99 205M129 166 163 205"/>
+</g>
+<g fill="#88f5d1"><circle cx="90" cy="144" r="5"/><circle cx="108" cy="116" r="5"/><circle cx="130" cy="112" r="5"/><circle cx="151" cy="118" r="5"/><circle cx="174" cy="144" r="5"/><circle cx="129" cy="166" r="6"/></g>
+</svg>
+<h1>触觉数据采集兼职</h1>
+<p>在授权区域佩戴触觉手套，按任务说明完成日常动作，让相机和传感器同步记录操作过程。</p>
+<a class="btn" href="__APPLY__">在线报名 ↗</a><a class="link" href="#salary">先算算收入 ↓</a>
+</section>
+<section class="panel stack">
+<h2>根据课表选择可用时段</h2>
+<div class="slots"><div><b>早班</b>08:30–12:30</div><div><b>中班</b>12:30–17:30</div><div><b>晚班</b>17:30–22:30</div></div>
+<p>报名后等待审核。完成授权课程、线上考试及现场实操验收后，再提交可用时间。正式班次以发布和双方确认为准。</p>
+<p class="muted">需要能按约到场、遵守保密要求并及时报告异常。如有课程冲突，可提前说明临时班意愿。</p>
+</section>
+<section id="salary"></section>
+<section class="panel">
+<h2>参与前常见问题</h2>
+<details open><summary>到场五小时就按五小时发工资吗？</summary><p>单整班按标准时长算津贴。同日多段含整班时，各段登记分钟都计津贴，录制奖励和绩效按全天合算。纯临时班只按计薪有效时长付费。质检有延迟时，暂算金额会更新。</p></details>
+<details><summary>手套不舒服或设备异常怎么办？</summary><p>暂停操作，及时告知领班，按现场安排处理。不要自行拆修或继续带故障录制。</p></details>
+<details><summary>可以拍摄并分享工作画面吗？</summary><p>请遵守现场保密要求，未经授权不得拍摄、复制或转发任务和采集资料。</p></details>
+</section>
+<form class="panel stack" id="exercise">
+<h2>入门练习</h2>
+<p class="muted">在本机练习，结果不会上传。正式考试请登录系统完成。</p>
+<fieldset><legend>如果课表有变，已确认的班次无法到场，应如何处理？</legend>
+<label><input type="radio" name="schedule" required value="1">尽早告知领班并申请调整</label>
+<label><input type="radio" name="schedule" value="0">自行找人代班，无须沟通</label></fieldset>
+<fieldset><legend>上传完成后，全部上传时间都会通过质检吗？</legend>
+<label><input type="radio" name="quality" required value="0">会，上传成功就是通过</label>
+<label><input type="radio" name="quality" value="1">需要等待质检结果</label></fieldset>
+<div class="toolbar"><button class="primary">检查答案</button><button type="reset">重新练习</button></div>
+<output aria-live="polite"></output>
+</form>
+<footer>公开入门资料 · V2 试算示例<a href="__APPLY__" class="btn primary">在线报名 ↗</a></footer>
+</main>
+<script>
+/*simulator*/
+payPublic(document.querySelector('#salary'),/*rules*/)
+const theme=document.querySelector('#theme')
+theme.onclick=()=>theme.textContent=document.documentElement.classList.toggle('dark')?'浅色模式':'深色模式'
+const quiz=document.querySelector('#exercise'),out=quiz.querySelector('output')
+quiz.onsubmit=e=>{
+  e.preventDefault()
+  const data=new FormData(quiz)
+  const pass=+data.get('schedule') + +data.get('quality')
+  out.textContent='答对 '+pass+' / 2 题。'+(pass===2?'已掌握基本规则。':'请记得提前协调班次，上传后还需要质检。')
+}
+quiz.onreset=()=>out.textContent=''
+</script>
+</body>
+</html>

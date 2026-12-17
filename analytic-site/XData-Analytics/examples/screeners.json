@@ -1,0 +1,45 @@
+{
+  "success": true,
+  "data": {
+    "as_of": "2026-10-29T00:00:00Z",
+    "items": [
+      {
+        "covered_count": 3,
+        "display_name": "筛选员甲",
+        "identity_id": "54",
+        "period_start": "2026-10-26",
+        "sample_failed_count": 0,
+        "sample_passed_count": 2,
+        "sampled_count": 2,
+        "screened_count": 5,
+        "screened_duration_missing_count": 1,
+        "screened_duration_ms": 3300389
+      },
+      {
+        "covered_count": 1,
+        "display_name": "筛选员甲",
+        "identity_id": "54",
+        "period_start": "2026-10-27",
+        "sample_failed_count": 1,
+        "sample_passed_count": 1,
+        "sampled_count": 2,
+        "screened_count": 3,
+        "screened_duration_missing_count": 0,
+        "screened_duration_ms": 5700177
+      }
+    ],
+    "page_number": 1,
+    "total_count": 2,
+    "totals": {
+      "covered_count": 4,
+      "sample_failed_count": 1,
+      "sample_passed_count": 3,
+      "sampled_count": 4,
+      "screened_count": 8,
+      "screened_duration_missing_count": 1,
+      "screened_duration_ms": 9000566
+    }
+  },
+  "correlation_id": "demo-analytics-screeners",
+  "log_id": "a66b432688326be22f3994b9e2e33cf4"
+}

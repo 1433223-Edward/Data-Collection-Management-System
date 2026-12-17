@@ -1,0 +1,17 @@
+{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "client_id": "host-a",
+        "display_name": "host-a"
+      },
+      {
+        "client_id": "host-b",
+        "display_name": "host-b"
+      }
+    ]
+  },
+  "correlation_id": "demo-analytics-collection-clients-options",
+  "log_id": "4a71aa841d0e8360f2de296d888e8ab1"
+}

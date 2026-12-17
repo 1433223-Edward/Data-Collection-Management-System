@@ -1,0 +1,13 @@
+{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "display_name": "筛选员甲",
+        "identity_id": "54"
+      }
+    ]
+  },
+  "correlation_id": "demo-analytics-screeners-options",
+  "log_id": "4f84463dfd4acc0784a6404135e9bbfd"
+}

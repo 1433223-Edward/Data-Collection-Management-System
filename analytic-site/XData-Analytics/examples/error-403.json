@@ -1,0 +1,11 @@
+{
+  "correlation_id": "demo-analytics-error-403",
+  "error": {
+    "code": "PERMISSION_DENIED",
+    "details": {},
+    "message": "permission denied",
+    "retryable": false
+  },
+  "log_id": "a93c70ec0e2556be7d9fec4b01b0428a",
+  "success": false
+}

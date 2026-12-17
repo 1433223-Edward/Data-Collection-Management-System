@@ -1,0 +1,3966 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "XData 统计分析与只读接入",
+    "version": "dev-a8202e81",
+    "description": "面向网站后端的接口子集。依据 dev a8202e816273903baad26cee56dc5f5f952a83ee，已将运行时成功响应的外层包装加入契约。会话由 Set-Cookie 签发。DomainID 使用十进制字符串。详见同包 README.md。"
+  },
+  "servers": [
+    {
+      "url": "/api/v1",
+      "description": "由后端配置可信的 XData 服务地址"
+    }
+  ],
+  "paths": {
+    "/auth/login": {
+      "post": {
+        "operationId": "passwordLogin",
+        "tags": [
+          "Access"
+        ],
+        "summary": "Log in with a local password.",
+        "security": [],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationID"
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": false,
+            "description": "自动化请求发送服务端允许的 HTTPS 来源。未带 Origin 时服务端尝试从 Referer 获取来源，两者均不可用将拒绝请求。",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordLoginRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The session is issued in Set-Cookie.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "correlation_id"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AccountProfile"
+                    },
+                    "correlation_id": {
+                      "type": "string",
+                      "description": "Same correlation value returned in X-Correlation-ID.",
+                      "minLength": 1
+                    },
+                    "log_id": {
+                      "type": "string",
+                      "description": "Same trace value returned in X-Log-ID, when tracing is available.",
+                      "minLength": 1
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Log-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "可选"
+              },
+              "Set-Cookie": {
+                "description": "签发 xdata_session",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/InvalidCredentials"
+          },
+          "403": {
+            "$ref": "#/components/responses/CSRFRejected"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/FeishuUnavailable"
+          }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "operationId": "logout",
+        "tags": [
+          "Access"
+        ],
+        "summary": "Revoke the current session.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationID"
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": false,
+            "description": "自动化请求发送服务端允许的 HTTPS 来源。未带 Origin 时服务端尝试从 Referer 获取来源，两者均不可用将拒绝请求。",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The session cookie is cleared.",
+            "headers": {
+              "X-Correlation-ID": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Log-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "可选"
+              },
+              "Set-Cookie": {
+                "description": "清除 xdata_session",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/SessionInvalid"
+          },
+          "403": {
+            "$ref": "#/components/responses/CSRFRejected"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/FeishuUnavailable"
+          }
+        }
+      }
+    },
+    "/me/profile": {
+      "get": {
+        "operationId": "getMyProfile",
+        "tags": [
+          "Access"
+        ],
+        "summary": "Read profile and setup status, including pending identity status.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "correlation_id"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AccountProfile"
+                    },
+                    "correlation_id": {
+                      "type": "string",
+                      "description": "Same correlation value returned in X-Correlation-ID.",
+                      "minLength": 1
+                    },
+                    "log_id": {
+                      "type": "string",
+                      "description": "Same trace value returned in X-Log-ID, when tracing is available.",
+                      "minLength": 1
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Log-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "可选"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/SessionInvalid"
+          },
+          "403": {
+            "$ref": "#/components/responses/IdentityStatusForbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/FeishuUnavailable"
+          }
+        }
+      }
+    },
+    "/scenes/{scene_id}/analytics/collection-clients": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/SceneID"
+        }
+      ],
+      "get": {
+        "operationId": "listCollectionClientAnalytics",
+        "tags": [
+          "Production"
+        ],
+        "summary": "List Collection Client Analytics.",
+        "description": "Requires analytics.read in this Scene. Dates use Asia/Shanghai and weeks start Monday. Groups use successfully committed Raw Data and include all capture identities unless identity_id is supplied.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationID"
+          },
+          {
+            "$ref": "#/components/parameters/AnalyticsByCollector"
+          },
+          {
+            "$ref": "#/components/parameters/AnalyticsTimeFrom"
+          },
+          {
+            "$ref": "#/components/parameters/AnalyticsTimeTo"
+          },
+          {
+            "$ref": "#/components/parameters/AnalyticsTaskIDs"
+          },
+          {
+            "$ref": "#/components/parameters/AnalyticsIdentityIDs"
+          },
+          {
+            "$ref": "#/components/parameters/AnalyticsClientIDs"
+          },
+          {
+            "name": "date_basis",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AnalyticsDateBasis"
+            }
+          },
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "grain",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AnalyticsGrain"
+            }
+          },
+          {
+            "name": "collection_task_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/DomainID"
+            }
+          },
+          {
+            "name": "identity_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/DomainID"
+            }
+          },
+          {
+            "name": "client_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/CollectionClientID"
+            }
+          },
+          {
+            "name": "as_of",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "page_number",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Aggregated rows, full totals, and the event cutoff.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "correlation_id"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ListCollectionClientAnalyticsResponse"
+                    },
+                    "correlation_id": {
+                      "type": "string",
+                      "description": "Same correlation value returned in X-Correlation-ID.",
+                      "minLength": 1
+                    },
+                    "log_id": {
+                      "type": "string",
+                      "description": "Same trace value returned in X-Log-ID, when tracing is available.",
+                      "minLength": 1
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Log-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "可选"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/SessionInvalid"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionDenied"
+          },
+          "404": {
+            "$ref": "#/components/responses/SceneNotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/scenes/{scene_id}/analytics/collection-clients/exports": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/SceneID"
+        }
+      ],
+      "get": {
+        "operationId": "exportCollectionClientAnalytics",
+        "tags": [
+          "Production"
+        ],
+        "summary": "Export Collection Client Analytics.",
+        "description": "Requires analytics.read in this Scene. Dates use Asia/Shanghai and weeks start Monday. Groups use successfully committed Raw Data and include all capture identities unless identity_id is supplied.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AnalyticsSplitByDay"
+          },
+          {
+            "$ref": "#/components/parameters/AnalyticsByCollector"
+          },
+          {
+            "$ref": "#/components/parameters/CorrelationID"
+          },
+          {
+            "$ref": "#/components/parameters/AnalyticsTimeFrom"
+          },
+          {
+            "$ref": "#/components/parameters/AnalyticsTimeTo"
+          },
+          {
+            "$ref": "#/components/parameters/AnalyticsTaskIDs"
+          },
+          {
+            "$ref": "#/components/parameters/AnalyticsIdentityIDs"
+          },
+          {
+            "$ref": "#/components/parameters/AnalyticsClientIDs"
+          },
+          {
+            "name": "date_basis",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AnalyticsDateBasis"
+            }
+          },
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "grain",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AnalyticsGrain"
+            }
+          },
+          {
+            "name": "collection_task_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/DomainID"
+            }
+          },
+          {
+            "name": "identity_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/DomainID"
+            }
+          },
+          {
+            "name": "client_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/CollectionClientID"
+            }
+          },
+          {
+            "name": "as_of",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Complete CSV or daily ZIP in a JSON envelope. The CSV records the selected date basis.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "correlation_id"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AnalyticsExport"
+                    },
+                    "correlation_id": {
+                      "type": "string",
+                      "description": "Same correlation value returned in X-Correlation-ID.",
+                      "minLength": 1
+                    },
+                    "log_id": {
+                      "type": "string",
+                      "description": "Same trace value returned in X-Log-ID, when tracing is available.",
+                      "minLength": 1
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Log-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "可选"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/SessionInvalid"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionDenied"
+          },
+          "404": {
+            "$ref": "#/components/responses/SceneNotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/scenes/{scene_id}/analytics/collection-clients/options": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/SceneID"
+        }
+      ],
+      "get": {
+        "operationId": "listAnalyticsCollectionClients",
+        "tags": [
+          "Production"
+        ],
+        "summary": "List Collection Client options for Analytics.",
+        "description": "Requires analytics.read in this Scene.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Clients with committed Raw Data in this Scene under analytics.read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "correlation_id"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ListAnalyticsCollectionClientsResponse"
+                    },
+                    "correlation_id": {
+                      "type": "string",
+                      "description": "Same correlation value returned in X-Correlation-ID.",
+                      "minLength": 1
+                    },
+                    "log_id": {
+                      "type": "string",
+                      "description": "Same trace value returned in X-Log-ID, when tracing is available.",
+                      "minLength": 1
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Log-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "可选"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/SessionInvalid"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionDenied"
+          },
+          "404": {
+            "$ref": "#/components/responses/SceneNotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/scenes/{scene_id}/analytics/collectors": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/SceneID"
+        }
+      ],
+      "get": {
+        "operationId": "listCollectorAnalytics",
+        "tags": [
+          "Production"
+        ],
+        "summary": "List Collector Analytics.",
+        "description": "Requires analytics.read in this Scene. Dates use Asia/Shanghai; weeks start Monday. All totals cover every matching group at as_of.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationID"
+          },
+          {
+            "$ref": "#/components/parameters/AnalyticsTimeFrom"
+          },
+          {
+            "$ref": "#/components/parameters/AnalyticsTimeTo"
+          },
+          {
+            "$ref": "#/components/parameters/AnalyticsTaskIDs"
+          },
+          {
+            "$ref": "#/components/parameters/AnalyticsIdentityIDs"
+          },
+          {
+            "$ref": "#/components/parameters/AnalyticsClientIDs"
+          },
+          {
+            "name": "date_basis",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AnalyticsDateBasis"
+            }
+          },
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "grain",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AnalyticsGrain"
+            }
+          },
+          {
+            "name": "collection_task_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/DomainID"
+            }
+          },
+          {
+            "name": "identity_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/DomainID"
+            }
+          },
+          {
+            "name": "as_of",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "page_number",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Aggregated rows, full totals, and snapshot time.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "correlation_id"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ListCollectorAnalyticsResponse"
+                    },
+                    "correlation_id": {
+                      "type": "string",
+                      "description": "Same correlation value returned in X-Correlation-ID.",
+                      "minLength": 1
+                    },
+                    "log_id": {
+                      "type": "string",
+                      "description": "Same trace value returned in X-Log-ID, when tracing is available.",
+                      "minLength": 1
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Log-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "可选"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/SessionInvalid"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionDenied"
+          },
+          "404": {
+            "$ref": "#/components/responses/SceneNotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/scenes/{scene_id}/analytics/collectors/exports": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/SceneID"
+        }
+      ],
+      "get": {
+        "operationId": "exportCollectorAnalytics",
+        "tags": [
+          "Production"
+        ],
+        "summary": "Export Collector Analytics.",
+        "description": "Requires analytics.read in this Scene. Dates use Asia/Shanghai; weeks start Monday. All totals cover every matching group at as_of.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AnalyticsSplitByDay"
+          },
+          {
+            "$ref": "#/components/parameters/CorrelationID"
+          },
+          {
+            "$ref": "#/components/parameters/AnalyticsTimeFrom"
+          },
+          {
+            "$ref": "#/components/parameters/AnalyticsTimeTo"
+          },
+          {
+            "$ref": "#/components/parameters/AnalyticsTaskIDs"
+          },
+          {
+            "$ref": "#/components/parameters/AnalyticsIdentityIDs"
+          },
+          {
+            "$ref": "#/components/parameters/AnalyticsClientIDs"
+          },
+          {
+            "name": "date_basis",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AnalyticsDateBasis"
+            }
+          },
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "grain",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AnalyticsGrain"
+            }
+          },
+          {
+            "name": "collection_task_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/DomainID"
+            }
+          },
+          {
+            "name": "identity_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/DomainID"
+            }
+          },
+          {
+            "name": "as_of",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Complete CSV or daily ZIP in a JSON envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "correlation_id"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AnalyticsExport"
+                    },
+                    "correlation_id": {
+                      "type": "string",
+                      "description": "Same correlation value returned in X-Correlation-ID.",
+                      "minLength": 1
+                    },
+                    "log_id": {
+                      "type": "string",
+                      "description": "Same trace value returned in X-Log-ID, when tracing is available.",
+                      "minLength": 1
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Log-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "可选"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/SessionInvalid"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionDenied"
+          },
+          "404": {
+            "$ref": "#/components/responses/SceneNotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/scenes/{scene_id}/analytics/collectors/options": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/SceneID"
+        }
+      ],
+      "get": {
+        "operationId": "listAnalyticsCollectors",
+        "tags": [
+          "Production"
+        ],
+        "summary": "List collector options for Analytics.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Options visible in this Scene under analytics.read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "correlation_id"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AnalyticsIdentityOptions"
+                    },
+                    "correlation_id": {
+                      "type": "string",
+                      "description": "Same correlation value returned in X-Correlation-ID.",
+                      "minLength": 1
+                    },
+                    "log_id": {
+                      "type": "string",
+                      "description": "Same trace value returned in X-Log-ID, when tracing is available.",
+                      "minLength": 1
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Log-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "可选"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/SessionInvalid"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionDenied"
+          },
+          "404": {
+            "$ref": "#/components/responses/SceneNotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/scenes/{scene_id}/analytics/screeners": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/SceneID"
+        }
+      ],
+      "get": {
+        "operationId": "listScreenerAnalytics",
+        "tags": [
+          "Production"
+        ],
+        "summary": "List Screener Analytics.",
+        "description": "Requires analytics.read in this Scene. Dates use Asia/Shanghai; weeks start Monday. All totals cover every matching group at as_of.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationID"
+          },
+          {
+            "$ref": "#/components/parameters/AnalyticsTimeFrom"
+          },
+          {
+            "$ref": "#/components/parameters/AnalyticsTimeTo"
+          },
+          {
+            "$ref": "#/components/parameters/AnalyticsTaskIDs"
+          },
+          {
+            "$ref": "#/components/parameters/AnalyticsIdentityIDs"
+          },
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "grain",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AnalyticsGrain"
+            }
+          },
+          {
+            "name": "collection_task_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/DomainID"
+            }
+          },
+          {
+            "name": "identity_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/DomainID"
+            }
+          },
+          {
+            "name": "as_of",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "page_number",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Aggregated rows, full totals, and snapshot time.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "correlation_id"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ListScreenerAnalyticsResponse"
+                    },
+                    "correlation_id": {
+                      "type": "string",
+                      "description": "Same correlation value returned in X-Correlation-ID.",
+                      "minLength": 1
+                    },
+                    "log_id": {
+                      "type": "string",
+                      "description": "Same trace value returned in X-Log-ID, when tracing is available.",
+                      "minLength": 1
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Log-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "可选"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/SessionInvalid"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionDenied"
+          },
+          "404": {
+            "$ref": "#/components/responses/SceneNotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/scenes/{scene_id}/analytics/screeners/exports": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/SceneID"
+        }
+      ],
+      "get": {
+        "operationId": "exportScreenerAnalytics",
+        "tags": [
+          "Production"
+        ],
+        "summary": "Export Screener Analytics.",
+        "description": "Requires analytics.read in this Scene. Dates use Asia/Shanghai; weeks start Monday. All totals cover every matching group at as_of.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AnalyticsSplitByDay"
+          },
+          {
+            "$ref": "#/components/parameters/CorrelationID"
+          },
+          {
+            "$ref": "#/components/parameters/AnalyticsTimeFrom"
+          },
+          {
+            "$ref": "#/components/parameters/AnalyticsTimeTo"
+          },
+          {
+            "$ref": "#/components/parameters/AnalyticsTaskIDs"
+          },
+          {
+            "$ref": "#/components/parameters/AnalyticsIdentityIDs"
+          },
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "grain",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AnalyticsGrain"
+            }
+          },
+          {
+            "name": "collection_task_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/DomainID"
+            }
+          },
+          {
+            "name": "identity_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/DomainID"
+            }
+          },
+          {
+            "name": "as_of",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Complete CSV or daily ZIP in a JSON envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "correlation_id"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AnalyticsExport"
+                    },
+                    "correlation_id": {
+                      "type": "string",
+                      "description": "Same correlation value returned in X-Correlation-ID.",
+                      "minLength": 1
+                    },
+                    "log_id": {
+                      "type": "string",
+                      "description": "Same trace value returned in X-Log-ID, when tracing is available.",
+                      "minLength": 1
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Log-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "可选"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/SessionInvalid"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionDenied"
+          },
+          "404": {
+            "$ref": "#/components/responses/SceneNotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/scenes/{scene_id}/analytics/screeners/options": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/SceneID"
+        }
+      ],
+      "get": {
+        "operationId": "listAnalyticsScreeners",
+        "tags": [
+          "Production"
+        ],
+        "summary": "List screener options for Analytics.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Options visible in this Scene under analytics.read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "correlation_id"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AnalyticsIdentityOptions"
+                    },
+                    "correlation_id": {
+                      "type": "string",
+                      "description": "Same correlation value returned in X-Correlation-ID.",
+                      "minLength": 1
+                    },
+                    "log_id": {
+                      "type": "string",
+                      "description": "Same trace value returned in X-Log-ID, when tracing is available.",
+                      "minLength": 1
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Log-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "可选"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/SessionInvalid"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionDenied"
+          },
+          "404": {
+            "$ref": "#/components/responses/SceneNotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/scenes/{scene_id}/analytics/tasks": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/SceneID"
+        }
+      ],
+      "get": {
+        "operationId": "listTaskAnalytics",
+        "tags": [
+          "Production"
+        ],
+        "summary": "List Task Analytics.",
+        "description": "Requires analytics.read in this Scene. Dates use Asia/Shanghai; weeks start Monday. All totals cover every matching group at as_of.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationID"
+          },
+          {
+            "$ref": "#/components/parameters/AnalyticsTimeFrom"
+          },
+          {
+            "$ref": "#/components/parameters/AnalyticsTimeTo"
+          },
+          {
+            "$ref": "#/components/parameters/AnalyticsTaskIDs"
+          },
+          {
+            "name": "date_basis",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AnalyticsDateBasis"
+            }
+          },
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "grain",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AnalyticsGrain"
+            }
+          },
+          {
+            "name": "collection_task_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/DomainID"
+            }
+          },
+          {
+            "name": "as_of",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "page_number",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Aggregated rows, full totals, and snapshot time.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "correlation_id"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/ListTaskAnalyticsResponse"
+                    },
+                    "correlation_id": {
+                      "type": "string",
+                      "description": "Same correlation value returned in X-Correlation-ID.",
+                      "minLength": 1
+                    },
+                    "log_id": {
+                      "type": "string",
+                      "description": "Same trace value returned in X-Log-ID, when tracing is available.",
+                      "minLength": 1
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Log-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "可选"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/SessionInvalid"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionDenied"
+          },
+          "404": {
+            "$ref": "#/components/responses/SceneNotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/scenes/{scene_id}/analytics/tasks/exports": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/SceneID"
+        }
+      ],
+      "get": {
+        "operationId": "exportTaskAnalytics",
+        "tags": [
+          "Production"
+        ],
+        "summary": "Export Task Analytics.",
+        "description": "Requires analytics.read in this Scene. Dates use Asia/Shanghai; weeks start Monday. All totals cover every matching group at as_of.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AnalyticsSplitByDay"
+          },
+          {
+            "$ref": "#/components/parameters/CorrelationID"
+          },
+          {
+            "$ref": "#/components/parameters/AnalyticsTimeFrom"
+          },
+          {
+            "$ref": "#/components/parameters/AnalyticsTimeTo"
+          },
+          {
+            "$ref": "#/components/parameters/AnalyticsTaskIDs"
+          },
+          {
+            "name": "date_basis",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AnalyticsDateBasis"
+            }
+          },
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "grain",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AnalyticsGrain"
+            }
+          },
+          {
+            "name": "collection_task_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/DomainID"
+            }
+          },
+          {
+            "name": "as_of",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Complete CSV or daily ZIP in a JSON envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "correlation_id"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AnalyticsExport"
+                    },
+                    "correlation_id": {
+                      "type": "string",
+                      "description": "Same correlation value returned in X-Correlation-ID.",
+                      "minLength": 1
+                    },
+                    "log_id": {
+                      "type": "string",
+                      "description": "Same trace value returned in X-Log-ID, when tracing is available.",
+                      "minLength": 1
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Log-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "可选"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/SessionInvalid"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionDenied"
+          },
+          "404": {
+            "$ref": "#/components/responses/SceneNotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/scenes/{scene_id}/analytics/tasks/options": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/SceneID"
+        }
+      ],
+      "get": {
+        "operationId": "listAnalyticsTasks",
+        "tags": [
+          "Production"
+        ],
+        "summary": "List task options for Analytics.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Options visible in this Scene under analytics.read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "correlation_id"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/AnalyticsTaskOptions"
+                    },
+                    "correlation_id": {
+                      "type": "string",
+                      "description": "Same correlation value returned in X-Correlation-ID.",
+                      "minLength": 1
+                    },
+                    "log_id": {
+                      "type": "string",
+                      "description": "Same trace value returned in X-Log-ID, when tracing is available.",
+                      "minLength": 1
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Log-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "可选"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/SessionInvalid"
+          },
+          "403": {
+            "$ref": "#/components/responses/PermissionDenied"
+          },
+          "404": {
+            "$ref": "#/components/responses/SceneNotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/me/permissions": {
+      "get": {
+        "operationId": "getMyPermissions",
+        "tags": [
+          "Access"
+        ],
+        "summary": "Read the current effective roles and permissions.",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current effective authorization summary.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "correlation_id"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/GetMyPermissionsResponse"
+                    },
+                    "correlation_id": {
+                      "type": "string",
+                      "description": "Same correlation value returned in X-Correlation-ID.",
+                      "minLength": 1
+                    },
+                    "log_id": {
+                      "type": "string",
+                      "description": "Same trace value returned in X-Log-ID, when tracing is available.",
+                      "minLength": 1
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Log-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "可选"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SessionInvalid"
+          },
+          "403": {
+            "$ref": "#/components/responses/AccountAdmissionForbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/FeishuUnavailable"
+          }
+        }
+      }
+    },
+    "/scenes": {
+      "get": {
+        "operationId": "listScenes",
+        "tags": [
+          "Access"
+        ],
+        "summary": "List Acquisition Scenarios.",
+        "description": "Returns every Acquisition Scenario, ordered by created_at descending and\nthen scene_id descending.\n",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Acquisition Scenarios, including an empty list when none exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data",
+                    "correlation_id"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "$ref": "#/components/schemas/SceneListResponse"
+                    },
+                    "correlation_id": {
+                      "type": "string",
+                      "description": "Same correlation value returned in X-Correlation-ID.",
+                      "minLength": 1
+                    },
+                    "log_id": {
+                      "type": "string",
+                      "description": "Same trace value returned in X-Log-ID, when tracing is available.",
+                      "minLength": 1
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Correlation-ID": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Log-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "可选"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/SessionInvalid"
+          },
+          "403": {
+            "$ref": "#/components/responses/AccountAdmissionForbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "SessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "xdata_session"
+      }
+    },
+    "parameters": {
+      "CorrelationID": {
+        "name": "X-Correlation-ID",
+        "in": "header",
+        "description": "Optional caller-provided correlation value. The server preserves valid\nvalues and replaces missing or invalid values with a generated one.\n",
+        "required": false,
+        "schema": {
+          "$ref": "#/components/schemas/CorrelationIDValue"
+        },
+        "example": "req-01JABCDEF0123456789"
+      },
+      "SceneID": {
+        "name": "scene_id",
+        "in": "path",
+        "description": "Acquisition Scenario that owns the requested resources.",
+        "required": true,
+        "schema": {
+          "$ref": "#/components/schemas/DomainID"
+        }
+      },
+      "AnalyticsByCollector": {
+        "name": "by_collector",
+        "in": "query",
+        "description": "Group each Collection Client day by capture identity, including unassigned uploads. Requires grain=day. Use date_basis=captured to report by capture start. Identity filters restrict returned rows and totals, while shares use every identity matching the other filters. CSV files contain detail rows only.",
+        "schema": {
+          "type": "boolean"
+        }
+      },
+      "AnalyticsTimeFrom": {
+        "name": "time_from",
+        "in": "query",
+        "description": "Inclusive start minute on date_from in Asia/Shanghai. Omitted means 00:00.",
+        "schema": {
+          "type": "string",
+          "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+        }
+      },
+      "AnalyticsTimeTo": {
+        "name": "time_to",
+        "in": "query",
+        "description": "Inclusive end minute on date_to in Asia/Shanghai. Omitted means 23:59. The next minute is excluded.",
+        "schema": {
+          "type": "string",
+          "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"
+        }
+      },
+      "AnalyticsTaskIDs": {
+        "name": "collection_task_ids",
+        "in": "query",
+        "description": "Match any selected ID. Omitted means all. Combined with collection_task_id as a union; different filter dimensions intersect.",
+        "style": "form",
+        "explode": false,
+        "schema": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/components/schemas/DomainID"
+          }
+        }
+      },
+      "AnalyticsIdentityIDs": {
+        "name": "identity_ids",
+        "in": "query",
+        "description": "Match any selected ID. Omitted means all. Combined with identity_id as a union; different filter dimensions intersect.",
+        "style": "form",
+        "explode": false,
+        "schema": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/components/schemas/DomainID"
+          }
+        }
+      },
+      "AnalyticsClientIDs": {
+        "name": "client_ids",
+        "in": "query",
+        "description": "Match any selected ID. Omitted means all. Combined with client_id as a union; different filter dimensions intersect.",
+        "style": "form",
+        "explode": true,
+        "schema": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/components/schemas/CollectionClientID"
+          }
+        }
+      },
+      "AnalyticsSplitByDay": {
+        "name": "split_by_day",
+        "in": "query",
+        "description": "Export a ZIP with one CSV per Asia/Shanghai calendar day, including empty days (up to 3660 days). Preserve the selected reporting groups when applying Collection Client filters, then split their rows by day at the same as_of. Omit or set false for a single CSV at the requested grain.",
+        "schema": {
+          "type": "boolean"
+        }
+      }
+    },
+    "schemas": {
+      "CorrelationIDValue": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128,
+        "pattern": "^[A-Za-z0-9._:-]+$"
+      },
+      "PasswordLoginRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Local password login. The session is issued in Set-Cookie.",
+        "required": [
+          "username",
+          "password"
+        ],
+        "properties": {
+          "username": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "Local account username."
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "writeOnly": true,
+            "description": "Local account password. Never returned."
+          }
+        }
+      },
+      "AccountProfile": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Signed-in account profile and whether first-login setup is still required.",
+        "required": [
+          "status",
+          "identity_id",
+          "username",
+          "display_name",
+          "must_change_password",
+          "is_administrator"
+        ],
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/IdentityStatus"
+          },
+          "identity_id": {
+            "$ref": "#/components/schemas/DomainID"
+          },
+          "username": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 128,
+            "description": "Local account username, or null for Feishu-only identities."
+          },
+          "display_name": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 100,
+            "description": "Platform display name. Null until set; non-empty after identity\nedit or first-login setup.\n"
+          },
+          "must_change_password": {
+            "type": "boolean",
+            "description": "True until the signed-in user replaces the current password."
+          },
+          "is_administrator": {
+            "type": "boolean",
+            "deprecated": true,
+            "description": "Always false and decides nothing; read GET /me/permissions instead.\nKept because v1 is additive-only and released callers require it.\n"
+          }
+        }
+      },
+      "IdentityStatus": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "active",
+          "disabled"
+        ],
+        "description": "Identity lifecycle state; pending permits only profile and logout."
+      },
+      "DomainID": {
+        "type": "string",
+        "format": "int64",
+        "description": "Canonical identifier for Acquisition Scenario, Collection, Transfer, Production,\nand Execution domain entities. IDs are positive decimal values that fit a\nsigned 64-bit integer, encoded as JSON strings so clients never lose\nprecision. Consumers must treat the value as opaque and must not derive\ntime or routing data from it.\n",
+        "minLength": 1,
+        "maxLength": 19,
+        "pattern": "^[1-9][0-9]{0,18}$",
+        "example": "1742389123456789012"
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "success",
+          "error",
+          "correlation_id"
+        ],
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "error": {
+            "$ref": "#/components/schemas/APIError"
+          },
+          "correlation_id": {
+            "type": "string",
+            "description": "Same correlation value returned in X-Correlation-ID.",
+            "minLength": 1
+          },
+          "log_id": {
+            "type": "string",
+            "description": "Same trace value returned in X-Log-ID, when tracing is available.",
+            "minLength": 1
+          }
+        }
+      },
+      "APIError": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "message",
+          "retryable"
+        ],
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ErrorCode"
+          },
+          "message": {
+            "type": "string",
+            "description": "English debug text for logs and troubleshooting. It is safe to\nrecord but is not product copy: clients choose what an operator\nreads by `code`, and must not parse this text.\n",
+            "minLength": 1,
+            "example": "request validation failed"
+          },
+          "retryable": {
+            "type": "boolean",
+            "description": "Whether retrying the request without changing it may succeed."
+          },
+          "details": {
+            "type": "object",
+            "description": "Bounded, error-specific structured details.",
+            "additionalProperties": true
+          }
+        }
+      },
+      "ErrorCode": {
+        "type": "string",
+        "description": "Stable, machine-readable error code. One code names one cause, except\nVALIDATION_ERROR, INTERNAL_ERROR, and OBJECT_STORE_ERROR, which are\ngeneric and carry the specific reason in `message`. Codes are global:\nthe same code means the same thing in every operation.\n",
+        "example": "VALIDATION_ERROR",
+        "enum": [
+          "ACCESS_INTERNAL",
+          "ACCOUNT_SETUP_NOT_REQUIRED",
+          "ACCOUNT_SETUP_REQUIRED",
+          "ANNOTATION_IMPORT_BATCH_NOT_FOUND",
+          "ANNOTATION_IMPORT_CONFLICT",
+          "MODEL_ANNOTATION_RELOAD_UNAVAILABLE",
+          "ANNOTATION_RESULT_NOT_FOUND",
+          "ANNOTATION_RESULT_SUBMITTER_MISMATCH",
+          "ANNOTATION_SETTINGS_NOT_FOUND",
+          "ANNOTATION_TASK_ALREADY_COMPLETED",
+          "ANNOTATION_TASK_CANCELLED",
+          "ANNOTATION_TASK_NOT_ASSIGNED",
+          "ANNOTATION_TASK_NOT_EDITABLE",
+          "ANNOTATION_TASK_NOT_FOUND",
+          "ANNOTATION_TASK_NOT_SUBMITTABLE",
+          "CALIBRATION_DEVICE_INVALID",
+          "CALIBRATION_FILE_CHECKSUM_INVALID",
+          "CALIBRATION_FILE_INVALID_JSON",
+          "CALIBRATION_FILE_INVALID_TYPE",
+          "CALIBRATION_FILE_METADATA_MISMATCH",
+          "CALIBRATION_FILE_NOT_AVAILABLE",
+          "CALIBRATION_FILE_TOO_LARGE",
+          "CALIBRATION_UPLOAD_ALREADY_COMPLETED",
+          "CALIBRATION_UPLOAD_AUTHORIZATION_FAILED",
+          "CALIBRATION_UPLOAD_CONFLICT",
+          "CALIBRATION_UPLOAD_EXPIRED",
+          "CALIBRATION_UPLOAD_KEY_REUSED",
+          "CALIBRATION_UPLOAD_NOT_FOUND",
+          "COLLECTION_CLIENT_ALREADY_EXISTS",
+          "COLLECTION_CLIENT_NOT_FOUND",
+          "COLLECTION_CLIENT_REGISTERED_ELSEWHERE",
+          "COLLECTION_TASK_ALREADY_EXISTS",
+          "COLLECTION_TASK_ASSIGNMENT_NOT_FOUND",
+          "COLLECTION_TASK_NOT_FOUND",
+          "COLLECTION_TASK_DELETE_CONFLICT",
+          "COLLECTION_TASK_ASSIGNMENT_DELETE_CONFLICT",
+          "COLLECTION_CLIENT_DELETE_CONFLICT",
+          "COLLECTION_TASK_SOP_REVISION_CONFLICT",
+          "COLLECTION_TASK_SOP_UPLOAD_CONFLICT",
+          "COLLECTION_TASK_SOP_VIDEO_NOT_FOUND",
+          "CSRF_REJECTED",
+          "IDENTITY_NOT_FOUND",
+          "INTERNAL_ERROR",
+          "INVALID_CREDENTIALS",
+          "INVALID_DISPLAY_NAME",
+          "ACCOUNT_DISABLED",
+          "ACCOUNT_PENDING",
+          "FEISHU_LOGIN_UNLINKED",
+          "FEISHU_STATE_INVALID",
+          "FEISHU_STATUS_UNAVAILABLE",
+          "FEISHU_UNAVAILABLE",
+          "GLOVE_DEVICE_CONFLICT",
+          "IDENTITY_STATE_CONFLICT",
+          "INVALID_NEW_PASSWORD",
+          "INVALID_RESET_REASON",
+          "INVALID_ROLE_VALIDITY",
+          "INVALID_USERNAME",
+          "LAST_PLATFORM_ADMIN",
+          "PERMISSION_DENIED",
+          "METHOD_NOT_ALLOWED",
+          "OBJECT_STORE_ERROR",
+          "ANNOTATION_RESULT_DELIVERY_CONFLICT",
+          "PASSWORD_TOO_SHORT",
+          "PASSWORD_UNCHANGED",
+          "CURRENT_PASSWORD_INCORRECT",
+          "PROCESSING_MONITOR_CHANGED",
+          "PROCESSING_RUN_NOT_FOUND",
+          "PROCESSING_OPERATOR_NOT_FOUND",
+          "PROCESSING_INPUT_EMPTY",
+          "PROCESSING_SEGMENT_NAME_TAKEN",
+          "PROCESSING_SEGMENT_NOT_FOUND",
+          "PROCESSING_SEGMENT_NOT_READY",
+          "PROCESSING_SEGMENT_VERSION_NOT_FOUND",
+          "RAW_DATA_NOT_FOUND",
+          "ROUTE_NOT_FOUND",
+          "ROLE_ASSIGNMENT_ALREADY_EXISTS",
+          "ROLE_ASSIGNMENT_ALREADY_REVOKED",
+          "ROLE_ASSIGNMENT_NOT_FOUND",
+          "ROLE_NOT_FOUND",
+          "ROLE_SCOPE_INVALID",
+          "ROLE_OWNERSHIP_CONFLICT",
+          "COLLECTION_ASSIGNMENT_OWNER_MISMATCH",
+          "SCENE_NOT_FOUND",
+          "SCREENING_ANNOTATION_COPY_FAILED",
+          "SCREENING_ANNOTATION_DESTINATION_CONFLICT",
+          "SCREENING_IMPORT_PARTIAL_WRITE",
+          "SCREENING_MATERIAL_NOT_FOUND",
+          "SCREENING_MATERIAL_RENAME_FAILED",
+          "SCREENING_PASSED_DESTINATION_CONFLICT",
+          "SCREENING_SETTINGS_NOT_FOUND",
+          "SCREENING_SAMPLE_CHECK_CONFLICT",
+          "SCREENING_SAMPLE_CHECK_REQUIRES_COMPLETION",
+          "SCREENING_TASK_ALREADY_COMPLETED",
+          "SCREENING_TASK_RESET_CONFLICT",
+          "SCREENING_TASK_DELETE_CONFLICT",
+          "COLLECTION_TASK_REVIEW_STANDARDS_REVISION_CONFLICT",
+          "REVIEW_STANDARD_TEMPLATE_NOT_FOUND",
+          "REVIEW_STANDARD_TEMPLATE_NAME_CONFLICT",
+          "REVIEW_STANDARD_TEMPLATE_REVISION_CONFLICT",
+          "SCREENING_COLLECTION_TASK_NOT_ASSOCIATED",
+          "SCREENING_REVIEW_STANDARDS_NOT_CONFIGURED",
+          "SCREENING_REVIEW_STANDARDS_REVISION_CONFLICT",
+          "SCREENING_REVIEW_CONFIRMATION_INVALID",
+          "SCREENING_COLLECTION_TASK_CONFLICT",
+          "SCREENING_TASK_NOT_FOUND",
+          "SERVICE_NOT_READY",
+          "SESSION_INVALID",
+          "SELF_RESET_NOT_ALLOWED",
+          "TRANSFER_AUTHORIZATION_UNAVAILABLE",
+          "TRANSFER_COLLECTION_TASK_ASSIGNMENT_NOT_FOUND",
+          "TRANSFER_COMMIT_ASSIGNMENT_MISMATCH",
+          "TRANSFER_COMMIT_COLLECTOR_MISMATCH",
+          "TRANSFER_COMMIT_CAPTURED_AT_MISMATCH",
+          "TRANSFER_COMMIT_CLIENT_MISMATCH",
+          "TRANSFER_COMMIT_MANIFEST_CONFLICT",
+          "TRANSFER_COMMIT_OBJECT_CHECKSUM_MISMATCH",
+          "TRANSFER_COMMIT_OBJECT_MISSING",
+          "TRANSFER_COMMIT_OBJECT_SIZE_MISMATCH",
+          "TRANSFER_SCENE_UPLOAD_PREFIX_UNKNOWN",
+          "TRANSFER_SESSION_ASSIGNMENT_CANCELLED",
+          "TRANSFER_SESSION_COMMITTED",
+          "TRANSFER_SESSION_CONFLICT",
+          "TRANSFER_SESSION_NOT_FOUND",
+          "TRANSFER_SESSION_OBJECT_KEY_CONFLICT",
+          "TASK_SCENE_NOT_FOUND",
+          "TASK_SCENE_CODE_ALREADY_EXISTS",
+          "TASK_SCENE_ARCHIVED",
+          "TASK_SCENE_DEFAULT_CANNOT_ARCHIVE",
+          "TASK_SCENE_NAME_ALREADY_EXISTS",
+          "USERNAME_ALREADY_EXISTS",
+          "VALIDATION_ERROR"
+        ]
+      },
+      "CollectionClientID": {
+        "type": "string",
+        "description": "Declared machine identity of one registered Collection Client. This is\na reconciliation value, not a credential, and the platform never\nderives it from capture-side directory names.\n",
+        "minLength": 1,
+        "pattern": "^.*\\S.*$",
+        "example": "capture-host-01"
+      },
+      "AnalyticsDateBasis": {
+        "type": "string",
+        "description": "The event used for date filtering and calendar grouping. Captured\nselects the actual capture start and omits uploads without a saved\ncapture time. Uploaded selects the first successful commit.\nBoth bases also exclude uploads committed after as_of.\n",
+        "enum": [
+          "captured",
+          "uploaded"
+        ],
+        "default": "uploaded"
+      },
+      "AnalyticsGrain": {
+        "type": "string",
+        "enum": [
+          "summary",
+          "day",
+          "week",
+          "month"
+        ],
+        "default": "summary"
+      },
+      "ListCollectionClientAnalyticsResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "totals",
+          "total_count",
+          "page_number",
+          "as_of"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CollectionClientAnalyticsRow"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/CollectionClientAnalyticsTotals"
+          },
+          "total_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "page_number": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "as_of": {
+            "$ref": "#/components/schemas/DomainTimestamp"
+          }
+        }
+      },
+      "CollectionClientAnalyticsRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "client_id",
+          "display_name",
+          "period_start",
+          "uploaded_count",
+          "uploaded_duration_ms",
+          "uploaded_duration_missing_count",
+          "passed_count",
+          "passed_duration_ms",
+          "passed_duration_missing_count",
+          "tactile_adjusted_passed_duration_ms",
+          "tactile_adjusted_passed_duration_missing_count",
+          "screened_count",
+          "tactile_only_excluded_count",
+          "automatic_excluded_count",
+          "automatic_passed_count",
+          "total_size_bytes",
+          "latest_committed_at"
+        ],
+        "properties": {
+          "contribution": {
+            "$ref": "#/components/schemas/CollectorContribution"
+          },
+          "client_id": {
+            "$ref": "#/components/schemas/CollectionClientID"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "period_start": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "uploaded_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "uploaded_duration_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true
+          },
+          "uploaded_duration_missing_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "passed_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "passed_duration_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true
+          },
+          "passed_duration_missing_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "tactile_adjusted_passed_duration_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true,
+            "description": "Total known capture duration of final passes and uploads counted in tactile_only_excluded_count. Zero for an empty cohort and null if all qualifying durations are unknown."
+          },
+          "tactile_adjusted_passed_duration_missing_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Number of qualifying uploads with unknown capture duration in tactile_adjusted_passed_duration_ms."
+          },
+          "tactile_only_excluded_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Source-linked uploads excluded by the cutoff whose every unmet Review Standard has 触觉 in its accepted item text or group title. Each upload counts once. Add to passed_count and divide by screened_count for the pass rate ignoring tactile issues."
+          },
+          "automatic_excluded_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Source-linked automatic exclusions in this same cohort and event cutoff; included in screened_count, never passed_count."
+          },
+          "automatic_passed_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Source-linked uploads whose imported MP4 records a passing automatic skeleton assessment by as_of, regardless of the subsequent human screening decision."
+          },
+          "screened_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "total_size_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "latest_committed_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Latest first commit among matching uploads. Null when there are no uploads."
+          }
+        }
+      },
+      "CollectorContribution": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "identity_id",
+          "display_name",
+          "client_uploaded_duration_ms",
+          "client_passed_duration_ms",
+          "uploaded_duration_share",
+          "passed_duration_share"
+        ],
+        "properties": {
+          "identity_id": {
+            "nullable": true,
+            "type": "string",
+            "format": "int64",
+            "description": "Canonical identifier for Acquisition Scenario, Collection, Transfer, Production,\nand Execution domain entities. IDs are positive decimal values that fit a\nsigned 64-bit integer, encoded as JSON strings so clients never lose\nprecision. Consumers must treat the value as opaque and must not derive\ntime or routing data from it.\n",
+            "minLength": 1,
+            "maxLength": 19,
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "example": "1742389123456789012"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "client_uploaded_duration_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "client_passed_duration_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "uploaded_duration_share": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1,
+            "nullable": true,
+            "description": "Row uploaded_duration_ms divided by client_uploaded_duration_ms. Null for a zero denominator."
+          },
+          "passed_duration_share": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1,
+            "nullable": true,
+            "description": "Row passed_duration_ms divided by client_passed_duration_ms. Null for a zero denominator."
+          }
+        }
+      },
+      "CollectionClientAnalyticsTotals": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "uploaded_count",
+          "uploaded_duration_ms",
+          "uploaded_duration_missing_count",
+          "passed_count",
+          "passed_duration_ms",
+          "passed_duration_missing_count",
+          "tactile_adjusted_passed_duration_ms",
+          "tactile_adjusted_passed_duration_missing_count",
+          "screened_count",
+          "tactile_only_excluded_count",
+          "automatic_excluded_count",
+          "automatic_passed_count",
+          "total_size_bytes",
+          "latest_committed_at"
+        ],
+        "properties": {
+          "uploaded_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "uploaded_duration_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true
+          },
+          "uploaded_duration_missing_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "passed_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "passed_duration_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true
+          },
+          "passed_duration_missing_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "tactile_adjusted_passed_duration_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true,
+            "description": "Total known capture duration of final passes and uploads counted in tactile_only_excluded_count. Zero for an empty cohort and null if all qualifying durations are unknown."
+          },
+          "tactile_adjusted_passed_duration_missing_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Number of qualifying uploads with unknown capture duration in tactile_adjusted_passed_duration_ms."
+          },
+          "tactile_only_excluded_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Source-linked uploads excluded by the cutoff whose every unmet Review Standard has 触觉 in its accepted item text or group title. Each upload counts once. Add to passed_count and divide by screened_count for the pass rate ignoring tactile issues."
+          },
+          "automatic_excluded_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Source-linked automatic exclusions in this same cohort and event cutoff; included in screened_count, never passed_count."
+          },
+          "automatic_passed_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Source-linked uploads whose imported MP4 records a passing automatic skeleton assessment by as_of, regardless of the subsequent human screening decision."
+          },
+          "screened_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "total_size_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "latest_committed_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Latest first commit among matching uploads. Null when there are no uploads."
+          }
+        }
+      },
+      "DomainTimestamp": {
+        "type": "string",
+        "format": "date-time",
+        "description": "Canonical instant for all domain time fields. Values use RFC 3339 in\nUTC with a trailing Z; fractional seconds are optional and may contain\nup to nanosecond precision. Local times and numeric epoch values are not\npart of the public contract.\n",
+        "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-([0-2][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,9})?Z$",
+        "example": "2026-07-26T14:47:07.123Z"
+      },
+      "AnalyticsExport": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "file_name",
+          "content"
+        ],
+        "properties": {
+          "file_name": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string",
+            "description": "UTF-8 CSV, or a Base64-encoded ZIP of UTF-8 CSVs when split_by_day is true. Each CSV includes a BOM and integer millisecond columns for exact duration sums. Decimal hours are for display. Each file ends with totals except when by_collector=true, which returns only detail rows with a header."
+          }
+        }
+      },
+      "ListAnalyticsCollectionClientsResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsCollectionClientOption"
+            }
+          }
+        }
+      },
+      "AnalyticsCollectionClientOption": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "client_id",
+          "display_name"
+        ],
+        "properties": {
+          "client_id": {
+            "$ref": "#/components/schemas/CollectionClientID"
+          },
+          "display_name": {
+            "type": "string"
+          }
+        }
+      },
+      "ListCollectorAnalyticsResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "totals",
+          "total_count",
+          "page_number",
+          "as_of"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CollectorAnalyticsRow"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/CollectorAnalyticsTotals"
+          },
+          "total_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "page_number": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "as_of": {
+            "$ref": "#/components/schemas/DomainTimestamp"
+          }
+        }
+      },
+      "CollectorAnalyticsRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "identity_id",
+          "display_name",
+          "period_start",
+          "uploaded_count",
+          "uploaded_duration_ms",
+          "uploaded_duration_missing_count",
+          "passed_count",
+          "passed_duration_ms",
+          "passed_duration_missing_count",
+          "tactile_adjusted_passed_duration_ms",
+          "tactile_adjusted_passed_duration_missing_count",
+          "screened_count",
+          "tactile_only_excluded_count",
+          "automatic_excluded_count",
+          "automatic_passed_count"
+        ],
+        "properties": {
+          "identity_id": {
+            "nullable": true,
+            "type": "string",
+            "format": "int64",
+            "description": "Canonical identifier for Acquisition Scenario, Collection, Transfer, Production,\nand Execution domain entities. IDs are positive decimal values that fit a\nsigned 64-bit integer, encoded as JSON strings so clients never lose\nprecision. Consumers must treat the value as opaque and must not derive\ntime or routing data from it.\n",
+            "minLength": 1,
+            "maxLength": 19,
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "example": "1742389123456789012"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "period_start": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "uploaded_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "uploaded_duration_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true
+          },
+          "uploaded_duration_missing_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "passed_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "passed_duration_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true
+          },
+          "passed_duration_missing_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "tactile_adjusted_passed_duration_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true,
+            "description": "Total known capture duration of final passes and uploads counted in tactile_only_excluded_count. Zero for an empty cohort and null if all qualifying durations are unknown."
+          },
+          "tactile_adjusted_passed_duration_missing_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Number of qualifying uploads with unknown capture duration in tactile_adjusted_passed_duration_ms."
+          },
+          "tactile_only_excluded_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Source-linked uploads excluded by the cutoff whose every unmet Review Standard has 触觉 in its accepted item text or group title. Each upload counts once. Add to passed_count and divide by screened_count for the pass rate ignoring tactile issues."
+          },
+          "automatic_excluded_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Source-linked automatic exclusions in this same cohort and event cutoff; included in screened_count, never passed_count."
+          },
+          "automatic_passed_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Source-linked uploads whose imported MP4 records a passing automatic skeleton assessment by as_of, regardless of the subsequent human screening decision."
+          },
+          "screened_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "CollectorAnalyticsTotals": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "uploaded_count",
+          "uploaded_duration_ms",
+          "uploaded_duration_missing_count",
+          "passed_count",
+          "passed_duration_ms",
+          "passed_duration_missing_count",
+          "tactile_adjusted_passed_duration_ms",
+          "tactile_adjusted_passed_duration_missing_count",
+          "screened_count",
+          "tactile_only_excluded_count",
+          "automatic_excluded_count",
+          "automatic_passed_count"
+        ],
+        "properties": {
+          "uploaded_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "uploaded_duration_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true
+          },
+          "uploaded_duration_missing_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "passed_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "passed_duration_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true
+          },
+          "passed_duration_missing_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "tactile_adjusted_passed_duration_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true,
+            "description": "Total known capture duration of final passes and uploads counted in tactile_only_excluded_count. Zero for an empty cohort and null if all qualifying durations are unknown."
+          },
+          "tactile_adjusted_passed_duration_missing_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Number of qualifying uploads with unknown capture duration in tactile_adjusted_passed_duration_ms."
+          },
+          "tactile_only_excluded_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Source-linked uploads excluded by the cutoff whose every unmet Review Standard has 触觉 in its accepted item text or group title. Each upload counts once. Add to passed_count and divide by screened_count for the pass rate ignoring tactile issues."
+          },
+          "automatic_excluded_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Source-linked automatic exclusions in this same cohort and event cutoff; included in screened_count, never passed_count."
+          },
+          "automatic_passed_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Source-linked uploads whose imported MP4 records a passing automatic skeleton assessment by as_of, regardless of the subsequent human screening decision."
+          },
+          "screened_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "AnalyticsIdentityOptions": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsIdentityOption"
+            }
+          }
+        }
+      },
+      "AnalyticsIdentityOption": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "identity_id",
+          "display_name"
+        ],
+        "properties": {
+          "identity_id": {
+            "$ref": "#/components/schemas/DomainID"
+          },
+          "display_name": {
+            "type": "string"
+          }
+        }
+      },
+      "ListScreenerAnalyticsResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "totals",
+          "total_count",
+          "page_number",
+          "as_of"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScreenerAnalyticsRow"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/ScreenerAnalyticsTotals"
+          },
+          "total_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "page_number": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "as_of": {
+            "$ref": "#/components/schemas/DomainTimestamp"
+          }
+        }
+      },
+      "ScreenerAnalyticsRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "identity_id",
+          "display_name",
+          "period_start",
+          "screened_count",
+          "screened_duration_ms",
+          "screened_duration_missing_count",
+          "sampled_count",
+          "sample_passed_count",
+          "sample_failed_count",
+          "covered_count"
+        ],
+        "properties": {
+          "identity_id": {
+            "nullable": true,
+            "type": "string",
+            "format": "int64",
+            "description": "Canonical identifier for Acquisition Scenario, Collection, Transfer, Production,\nand Execution domain entities. IDs are positive decimal values that fit a\nsigned 64-bit integer, encoded as JSON strings so clients never lose\nprecision. Consumers must treat the value as opaque and must not derive\ntime or routing data from it.\n",
+            "minLength": 1,
+            "maxLength": 19,
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "example": "1742389123456789012"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "period_start": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "screened_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "screened_duration_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true
+          },
+          "screened_duration_missing_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "sampled_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "sample_passed_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "sample_failed_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "covered_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "ScreenerAnalyticsTotals": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "screened_count",
+          "screened_duration_ms",
+          "screened_duration_missing_count",
+          "sampled_count",
+          "sample_passed_count",
+          "sample_failed_count",
+          "covered_count"
+        ],
+        "properties": {
+          "screened_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "screened_duration_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true
+          },
+          "screened_duration_missing_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "sampled_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "sample_passed_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "sample_failed_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "covered_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "ListTaskAnalyticsResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "totals",
+          "total_count",
+          "page_number",
+          "as_of"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskAnalyticsRow"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/TaskAnalyticsTotals"
+          },
+          "total_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "page_number": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1
+          },
+          "as_of": {
+            "$ref": "#/components/schemas/DomainTimestamp"
+          }
+        }
+      },
+      "TaskAnalyticsRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "collection_task_id",
+          "display_name",
+          "period_start",
+          "uploaded_count",
+          "uploaded_duration_ms",
+          "uploaded_duration_missing_count",
+          "passed_count",
+          "passed_duration_ms",
+          "passed_duration_missing_count",
+          "tactile_adjusted_passed_duration_ms",
+          "tactile_adjusted_passed_duration_missing_count",
+          "screened_count",
+          "tactile_only_excluded_count",
+          "automatic_excluded_count",
+          "automatic_passed_count"
+        ],
+        "properties": {
+          "collection_task_id": {
+            "nullable": true,
+            "type": "string",
+            "format": "int64",
+            "description": "Canonical identifier for Acquisition Scenario, Collection, Transfer, Production,\nand Execution domain entities. IDs are positive decimal values that fit a\nsigned 64-bit integer, encoded as JSON strings so clients never lose\nprecision. Consumers must treat the value as opaque and must not derive\ntime or routing data from it.\n",
+            "minLength": 1,
+            "maxLength": 19,
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "example": "1742389123456789012"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "period_start": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "uploaded_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "uploaded_duration_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true
+          },
+          "uploaded_duration_missing_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "passed_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "passed_duration_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true
+          },
+          "passed_duration_missing_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "tactile_adjusted_passed_duration_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true,
+            "description": "Total known capture duration of final passes and uploads counted in tactile_only_excluded_count. Zero for an empty cohort and null if all qualifying durations are unknown."
+          },
+          "tactile_adjusted_passed_duration_missing_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Number of qualifying uploads with unknown capture duration in tactile_adjusted_passed_duration_ms."
+          },
+          "tactile_only_excluded_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Source-linked uploads excluded by the cutoff whose every unmet Review Standard has 触觉 in its accepted item text or group title. Each upload counts once. Add to passed_count and divide by screened_count for the pass rate ignoring tactile issues."
+          },
+          "automatic_excluded_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Source-linked automatic exclusions in this same cohort and event cutoff; included in screened_count, never passed_count."
+          },
+          "automatic_passed_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Source-linked uploads whose imported MP4 records a passing automatic skeleton assessment by as_of, regardless of the subsequent human screening decision."
+          },
+          "screened_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "TaskAnalyticsTotals": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "uploaded_count",
+          "uploaded_duration_ms",
+          "uploaded_duration_missing_count",
+          "passed_count",
+          "passed_duration_ms",
+          "passed_duration_missing_count",
+          "tactile_adjusted_passed_duration_ms",
+          "tactile_adjusted_passed_duration_missing_count",
+          "screened_count",
+          "tactile_only_excluded_count",
+          "automatic_excluded_count",
+          "automatic_passed_count"
+        ],
+        "properties": {
+          "uploaded_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "uploaded_duration_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true
+          },
+          "uploaded_duration_missing_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "passed_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "passed_duration_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true
+          },
+          "passed_duration_missing_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "tactile_adjusted_passed_duration_ms": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "nullable": true,
+            "description": "Total known capture duration of final passes and uploads counted in tactile_only_excluded_count. Zero for an empty cohort and null if all qualifying durations are unknown."
+          },
+          "tactile_adjusted_passed_duration_missing_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Number of qualifying uploads with unknown capture duration in tactile_adjusted_passed_duration_ms."
+          },
+          "tactile_only_excluded_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Source-linked uploads excluded by the cutoff whose every unmet Review Standard has 触觉 in its accepted item text or group title. Each upload counts once. Add to passed_count and divide by screened_count for the pass rate ignoring tactile issues."
+          },
+          "automatic_excluded_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Source-linked automatic exclusions in this same cohort and event cutoff; included in screened_count, never passed_count."
+          },
+          "automatic_passed_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Source-linked uploads whose imported MP4 records a passing automatic skeleton assessment by as_of, regardless of the subsequent human screening decision."
+          },
+          "screened_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "AnalyticsTaskOptions": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsTaskOption"
+            }
+          }
+        }
+      },
+      "AnalyticsTaskOption": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "collection_task_id",
+          "name"
+        ],
+        "properties": {
+          "collection_task_id": {
+            "$ref": "#/components/schemas/DomainID"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "GetMyPermissionsResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "roles",
+          "permissions"
+        ],
+        "properties": {
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuthorizationRole"
+            }
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PermissionGrant"
+            }
+          }
+        }
+      },
+      "AuthorizationRole": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "One Role Assignment in force for the identity. scene_id names the Acquisition Scenario it is limited to and is omitted when it applies on every Scene.",
+        "required": [
+          "role_assignment_id",
+          "role_code",
+          "role_name"
+        ],
+        "properties": {
+          "role_assignment_id": {
+            "$ref": "#/components/schemas/DomainID"
+          },
+          "role_code": {
+            "$ref": "#/components/schemas/RoleCode"
+          },
+          "role_name": {
+            "$ref": "#/components/schemas/RoleName"
+          },
+          "scene_id": {
+            "$ref": "#/components/schemas/DomainID"
+          },
+          "valid_from": {
+            "$ref": "#/components/schemas/DomainTimestamp"
+          },
+          "valid_to": {
+            "$ref": "#/components/schemas/DomainTimestamp"
+          }
+        }
+      },
+      "RoleCode": {
+        "type": "string",
+        "description": "Stable lowercase machine-readable role code.",
+        "minLength": 1,
+        "maxLength": 64,
+        "pattern": "^[a-z][a-z0-9_-]*$"
+      },
+      "RoleName": {
+        "type": "string",
+        "description": "Human-readable role name.",
+        "minLength": 1,
+        "maxLength": 100
+      },
+      "PermissionGrant": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "One permission the identity holds. scene_id names the Acquisition Scenario it is limited to and is omitted when it applies on every Scene.",
+        "required": [
+          "resource_type",
+          "action"
+        ],
+        "properties": {
+          "resource_type": {
+            "$ref": "#/components/schemas/PermissionResourceType"
+          },
+          "action": {
+            "$ref": "#/components/schemas/PermissionAction"
+          },
+          "scene_id": {
+            "$ref": "#/components/schemas/DomainID"
+          }
+        }
+      },
+      "PermissionResourceType": {
+        "type": "string",
+        "description": "Resource category addressed by a permission. Together with action it is what authorization matches on.",
+        "minLength": 1,
+        "maxLength": 64,
+        "pattern": "^[a-z][a-z0-9._-]*$"
+      },
+      "PermissionAction": {
+        "type": "string",
+        "description": "Operation permitted on the resource type.",
+        "minLength": 1,
+        "maxLength": 64,
+        "pattern": "^[a-z][a-z0-9_-]*$"
+      },
+      "SceneListResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SceneListItem"
+            }
+          }
+        }
+      },
+      "SceneListItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scene_id",
+          "name",
+          "status",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "scene_id": {
+            "$ref": "#/components/schemas/DomainID"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "$ref": "#/components/schemas/SceneStatus"
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/DomainTimestamp"
+          },
+          "updated_at": {
+            "$ref": "#/components/schemas/DomainTimestamp"
+          }
+        }
+      },
+      "SceneStatus": {
+        "type": "string",
+        "description": "Lifecycle state of an Acquisition Scenario.",
+        "enum": [
+          "active",
+          "archived"
+        ]
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "The request does not satisfy the operation contract.",
+        "x-error-codes": [
+          "VALIDATION_ERROR"
+        ],
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "InvalidCredentials": {
+        "description": "Username or password is wrong.",
+        "x-error-codes": [
+          "INVALID_CREDENTIALS"
+        ],
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "CSRFRejected": {
+        "description": "Request Origin or Referer does not match any allowed origin in the comma-separated AUTH_ORIGIN list, or the identity status forbids this operation.",
+        "x-error-codes": [
+          "ACCOUNT_DISABLED",
+          "ACCOUNT_PENDING",
+          "CSRF_REJECTED"
+        ],
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "InternalError": {
+        "description": "The operation failed internally.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "FeishuUnavailable": {
+        "description": "Feishu is unconfigured or member status cannot be confirmed. Failures do not renew the 60-second freshness window.",
+        "x-error-codes": [
+          "FEISHU_UNAVAILABLE",
+          "FEISHU_STATUS_UNAVAILABLE"
+        ],
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "SessionInvalid": {
+        "description": "The session cookie is missing, expired, or revoked.",
+        "x-error-codes": [
+          "SESSION_INVALID"
+        ],
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "IdentityStatusForbidden": {
+        "description": "Identity status, account setup, directory permission or request origin rejects this operation. Profile reads allow pending identities.",
+        "x-error-codes": [
+          "ACCOUNT_DISABLED",
+          "ACCOUNT_PENDING",
+          "PERMISSION_DENIED",
+          "ACCOUNT_SETUP_REQUIRED",
+          "CSRF_REJECTED"
+        ],
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "PermissionDenied": {
+        "description": "Returns PERMISSION_DENIED when the signed-in identity lacks the permission the operation names in the addressed scope. Returns ACCOUNT_PENDING when the identity is not active, ACCOUNT_DISABLED when it is disabled, and ACCOUNT_SETUP_REQUIRED when first-login setup is incomplete. Returns CSRF_REJECTED when a write does not originate from an allowed origin.\n",
+        "x-error-codes": [
+          "PERMISSION_DENIED",
+          "ACCOUNT_PENDING",
+          "ACCOUNT_DISABLED",
+          "ACCOUNT_SETUP_REQUIRED",
+          "CSRF_REJECTED"
+        ],
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "SceneNotFound": {
+        "description": "No Acquisition Scenario exists with the requested ID.",
+        "x-error-codes": [
+          "SCENE_NOT_FOUND"
+        ],
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "AccountAdmissionForbidden": {
+        "description": "Returns ACCOUNT_PENDING when the identity is not active. Returns ACCOUNT_DISABLED when the identity is disabled. Returns ACCOUNT_SETUP_REQUIRED when first-login setup is incomplete.\n",
+        "x-error-codes": [
+          "ACCOUNT_PENDING",
+          "ACCOUNT_DISABLED",
+          "ACCOUNT_SETUP_REQUIRED"
+        ],
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      },
+      "ServiceUnavailable": {
+        "description": "The service is temporarily unavailable and the request may be retried.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorResponse"
+            }
+          }
+        }
+      }
+    }
+  }
+}

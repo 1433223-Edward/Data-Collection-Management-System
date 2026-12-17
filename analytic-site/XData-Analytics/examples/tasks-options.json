@@ -1,0 +1,17 @@
+{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "collection_task_id": "61",
+        "name": "货架拣选"
+      },
+      {
+        "collection_task_id": "62",
+        "name": "物品归位"
+      }
+    ]
+  },
+  "correlation_id": "demo-analytics-tasks-options",
+  "log_id": "3f4fd518409c73db100bb1180ce6d44c"
+}

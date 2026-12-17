@@ -1,0 +1,21 @@
+{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "display_name": "数采员甲",
+        "identity_id": "51"
+      },
+      {
+        "display_name": "数采员乙",
+        "identity_id": "52"
+      },
+      {
+        "display_name": "数采员丙",
+        "identity_id": "53"
+      }
+    ]
+  },
+  "correlation_id": "demo-analytics-collectors-options",
+  "log_id": "84e9f2965dfe4c6e2d41ae0f3aa70bde"
+}

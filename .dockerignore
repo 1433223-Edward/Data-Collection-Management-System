@@ -1,0 +1,13 @@
+**
+!requirements.txt
+!backend/
+backend/**
+!backend/*.py
+!backend/*.sql
+!frontend/
+frontend/**
+!frontend/*.js
+!frontend/*.html
+!frontend/*.css
+!frontend/*.svg
+

@@ -1,0 +1,1 @@
+"""DCMS independent collector."""

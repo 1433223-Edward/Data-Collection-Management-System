@@ -1,0 +1,46 @@
+name: dcms
+services:
+  app:
+    build: .
+    image: dcms:local
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:size=128m,mode=1777
+    ports:
+      - "${DCMS_BIND:-127.0.0.1}:${DCMS_PORT:-8000}:8000"
+    volumes:
+      - live:/app/data
+    environment:
+      DCMS_DEMO: "0"
+      DCMS_DB: "/app/data/${DCMS_DB_FILE:-live.db}"
+      ADMIN_USER: "${ADMIN_USER:-admin}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-}"
+      INVITE_CODE: "${INVITE_CODE:-}"
+      PROJECT_NAME: "${PROJECT_NAME:-触觉数据采集}"
+      SITE_NAME: "${SITE_NAME:-洛阳采集中心}"
+      FEISHU_LIVE: "${FEISHU_LIVE:-0}"
+      FEISHU_APP_ID: "${FEISHU_APP_ID:-}"
+      FEISHU_APP_SECRET: "${FEISHU_APP_SECRET:-}"
+      FEISHU_SPACE: "${FEISHU_SPACE:-}"
+      FEISHU_PARENT: "${FEISHU_PARENT:-}"
+      FEISHU_WEBHOOK: "${FEISHU_WEBHOOK:-}"
+      LLM_ENDPOINT: "${LLM_ENDPOINT:-}"
+      LLM_KEY: "${LLM_KEY:-}"
+      LLM_MODEL: "${LLM_MODEL:-}"
+      XDATA_LIVE: "${XDATA_LIVE:-0}"
+      XDATA_ORIGIN: "${XDATA_ORIGIN:-}"
+      XDATA_BINDINGS: "${XDATA_BINDINGS:-}"
+      XDATA_USERNAME: "${XDATA_USERNAME:-}"
+      XDATA_PASSWORD: "${XDATA_PASSWORD:-}"
+      XDATA_SESSION: "${XDATA_SESSION:-}"
+    logging:
+      options:
+        max-size: "8m"
+        max-file: "3"
+volumes:
+  live:
+
