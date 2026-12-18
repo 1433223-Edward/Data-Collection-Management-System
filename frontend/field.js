@@ -466,17 +466,21 @@ async function historyPage(el, reloadBoard) {
     })
   }
   const sync = el.querySelector('[data-sync]')
-  if (sync)
-    sync.onclick = async () => {
+  if (sync) {
+    const importRoster = async (file) => {
       if (
         !confirm(
-          '从已关联的手动排班表重新导入名单和历史班次？已有现场修改会保留，未覆盖日期跟随新版源表。',
+          file
+            ? `上传「${file.name}」到本站并更新名单和历史班次？请使用完整排班表。现场修改和已登记的停产日会保留，服务器只保存名单和排班数据。`
+            : '从已关联的手动排班表重新导入名单和历史班次？已有现场修改会保留，未覆盖日期跟随新版源表。',
         )
       )
         return
       sync.disabled = true
       try {
-        const s = await api('/field/sync', {})
+        const body = file ? new FormData() : {}
+        if (file) body.append('file', file)
+        const s = await api('/field/sync', body)
         await load()
         await reloadBoard()
         toast(`已同步 ${s.personDays} 人日、${s.segments} 段班次`)
@@ -484,6 +488,18 @@ async function historyPage(el, reloadBoard) {
         sync.disabled = false
       }
     }
+    sync.onclick = () => {
+      if (!result) return
+      if (!result.uploadRequired) return importRoster()
+      const input = document.createElement('input')
+      input.type = 'file'
+      input.accept = '.xlsx'
+      input.onchange = () => {
+        if (input.files.length) return importRoster(input.files[0])
+      }
+      input.click()
+    }
+  }
   search.oninput =
     dates.onchange =
     filter.onchange =

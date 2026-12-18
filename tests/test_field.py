@@ -203,6 +203,30 @@ def test_revision_and_reprice(site):
     assert wages(site) == before
 
 
+def test_railway_roster_upload(site, tmp_path, monkeypatch):
+    from backend.core import Context, save, setting, password
+    from backend.people import create_user
+
+    url = "/api/v1/field/sync"
+    with closing(connect()) as db:
+        c = Context(db)
+        create_user(c, dict(username="lead", name="领班"), password("test-lead"), role="lead", status="在职")
+        save(c, "field_roster", dict(setting(c, "field_roster"), stops=["2026-10-31"]))
+    path = tmp_path / "roster.xlsx"
+    files = {"file": (path.name, path.read_bytes())}
+    path.rename(tmp_path / "archived.xlsx")
+    monkeypatch.setenv("RAILWAY_PUBLIC_DOMAIN", "dcms.example.org")
+    assert site.post(url).status_code == 400
+    r = site.post(url, files=files)
+    assert r.status_code == 200 and r.json()["people"] == 3
+    assert site.post(url, files={"file": ("bad.xlsx", b"invalid")}).status_code == 400
+    result = site.get("/api/v1/field/history").json()
+    assert result["uploadRequired"] and result["stops"] == ["2026-10-31"]
+    assert result["version"] == r.json()["version"] and len(result["items"]) == 3
+    login(site, "lead", "test-lead")
+    assert site.post(url, files=files).status_code == 403
+
+
 def test_local_snapshot_reports_and_history(site, tmp_path):
     snapshot = site.post("/api/v1/field/sync")
     assert snapshot.status_code == 200 and snapshot.json()["people"] == 3

@@ -5,6 +5,7 @@ from contextlib import closing
 from datetime import date
 from functools import lru_cache
 from pathlib import Path
+from zipfile import ZipFile
 import re
 import json
 import hashlib
@@ -67,8 +68,12 @@ def table(book, sheet, columns):
 
 @lru_cache(maxsize=2)
 def read_file(path, stamp, size):
+    return parse_roster(path)
+
+
+def parse_roster(source):
     members = {}
-    with closing(load_workbook(path, read_only=True, data_only=True)) as book:
+    with closing(load_workbook(source, read_only=True, data_only=True, keep_links=False)) as book:
         for account, name, pinyin, role, status, scope in table(
             book,
             "人员对照",
@@ -161,20 +166,39 @@ def source_file(cfg):
         )
 
 
-def sync_source(c):
+def uploaded_roster(file):
+    if not (file.filename or "").lower().endswith(".xlsx"):
+        fail("请选择 .xlsx 格式的手动排班表")
+    if file.size is None or file.size > 8 * 1024**2:
+        fail("排班表不能超过 8 MB")
+    try:
+        with ZipFile(file.file) as book:
+            if sum(entry.file_size for entry in book.infolist()) > 36 * 1024**2:
+                raise ValueError("解压文件过大")
+        file.file.seek(0)
+        return parse_roster(file.file)
+    except Exception:
+        fail("无法读取排班表，请核对「人员对照」「标准排班」及账号、日期和表头")
+
+
+def sync_source(c, file=None):
     """Keep a local, immutable copy of the roster columns, never the entire workbook."""
     cfg = setting(c, "field_roster")
     if not cfg or cfg["scene"] != setting(c, "cloud_scene"):
         fail("请先关联当前场景的排班表")
-    members = source_file(cfg)
-    stop_path = Path(cfg["path"]).parent / "raw_data" / "collectors" / "停产日期.txt"
-    stops = []
-    if stop_path.is_file():
-        stops = [
-            date.fromisoformat(s.strip()).isoformat()
-            for s in stop_path.read_text("utf-8-sig").splitlines()
-            if s.strip() and not s.strip().startswith("#")
-        ]
+    if file is not None:
+        members = uploaded_roster(file)
+        stops = cfg.get("stops", [])
+    else:
+        members = source_file(cfg)
+        stop_path = Path(cfg["path"]).parent / "raw_data" / "collectors" / "停产日期.txt"
+        stops = []
+        if stop_path.is_file():
+            stops = [
+                date.fromisoformat(s.strip()).isoformat()
+                for s in stop_path.read_text("utf-8-sig").splitlines()
+                if s.strip() and not s.strip().startswith("#")
+            ]
     entries = [(d, len(v)) for p in members.values() for d, v in p["plan"].items()]
     if not entries:
         fail("排班为空，未更改历史")

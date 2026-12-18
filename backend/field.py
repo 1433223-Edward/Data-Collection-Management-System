@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import re
 from collections import defaultdict
 from datetime import date, timedelta
@@ -9,7 +10,7 @@ from decimal import Decimal
 from typing import Literal
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, UploadFile
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 from .core import audit, ctx, fail, now, notify, one, rows, require, setting, today
@@ -316,10 +317,12 @@ def board(
 
 
 @router.post("/sync")
-def sync(c=Depends(ctx)):
+def sync(c=Depends(ctx), file: UploadFile | None = None):
     if not c.can("manage"):
-        fail("仅系统管理员可同步源排班表", 403)
-    return sync_source(c)
+        fail("仅原始 admin 可同步源排班表", 403)
+    if os.getenv("RAILWAY_PUBLIC_DOMAIN") and file is None:
+        fail("请先选择要同步的 .xlsx 排班表")
+    return sync_source(c, file)
 
 
 @router.get("/history")
@@ -354,6 +357,7 @@ def history(c=Depends(ctx)):
         stops=cfg.get("stops", []),
         people=len(members),
         canSync=c.can("manage"),
+        uploadRequired=bool(os.getenv("RAILWAY_PUBLIC_DOMAIN")),
     )
 
 
