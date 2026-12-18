@@ -87,6 +87,24 @@ DAYS = {"start": SAMPLE[0], "end": SAMPLE[1]}
 BASE = "http://127.0.0.1/api/v1/cloud"
 
 
+def test_site_origin(client, c, monkeypatch):
+    from backend.core import save
+
+    monkeypatch.setenv("RAILWAY_PUBLIC_DOMAIN", "dcms.example.org")
+    url = "http://dcms.example.org/api/v1/cloud"
+    headers = {"Origin": "https://dcms.example.org", "X-Forwarded-Proto": "https"}
+    assert client.get(url + "/status", headers=headers).status_code == 403
+    save(c, "cloud_scene", "42")
+    assert client.get(url + "/status", headers=headers).json() == {"scenes": []}
+    assert client.post(url + "/logout", headers=headers).status_code == 200
+    assert client.post(url + "/logout", headers={"X-Forwarded-Proto": "https"}).status_code == 403
+    assert client.get(BASE + "/status", headers=headers).status_code == 403
+    for invalid in [{"Origin": "https://other.example.org"}, {"X-Forwarded-Proto": "http"}]:
+        assert client.post(url + "/logout", headers=headers | invalid).status_code == 403
+    login(client, "s01")
+    assert client.get(url + "/status", headers=headers).status_code == 403
+
+
 def test_pull_and_export(client, service, c):
     calls, logged_out = service
     assert client.get(BASE + "/status").json() == {"scenes": []}

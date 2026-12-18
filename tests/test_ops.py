@@ -31,7 +31,7 @@ def test_glove_repair_chain_inventory(client):
         and sum(b["locations"].values()) == 21
         and b["missing"] == ["G20"]
     )
-    login(client, "tech")
+    login(client, "lead2")
 
     def current():
         return {x["serial"]: x for x in endpoint(client, "assets")["items"]}
@@ -76,6 +76,99 @@ def test_check_lock_and_scan_dedupe(client):
     edit = dict(category="物料套件", id=item["id"], scanned=["K02"], close=True)
     assert len(endpoint(client, "inventory", edit)["missing"]) == 8
     assert client.post("/api/v1/inventory", json=edit).status_code == 400
+
+
+def test_equipment_parts_inventory(client):
+    login(client, "lead2")
+    for part, codes in [("EMF", ["E01", "E02"]), ("踏板", ["P01"])]:
+        for code in codes:
+            endpoint(
+                client,
+                "assets",
+                dict(
+                    name=part,
+                    serial=code,
+                    category=part,
+                    location="一号机位",
+                    device_id=1,
+                    status="使用中",
+                    received=today(),
+                ),
+            )
+        item = endpoint(client, "inventory", dict(category=part, scanned=codes, close=True))
+        assert not item["missing"] and not item["extra"]
+
+
+def test_material_catalog_history_and_roles(client):
+    stock = endpoint(client, "inventory")
+    assert not stock["materials"] and len(stock["kits"]) == 10
+    login(client, "lead2")
+    draft = dict(
+        name="测试纸",
+        spec="A4",
+        quantity=30,
+        unit="张",
+        location="物料架",
+        reason="首次清点",
+        action="登记",
+    )
+    item = endpoint(client, "materials", draft)
+    assert client.post("/api/v1/materials", json=draft).status_code == 409
+    count = dict({**draft, **item}, action="盘点", reason="周末盘点", quantity=25)
+    assert (
+        client.post("/api/v1/materials", json={**count, "quantity": -1}).status_code
+        == 422
+    )
+    assert (
+        client.post("/api/v1/materials", json={**count, "unit": "个"}).status_code
+        == 400
+    )
+    updated = endpoint(client, "materials", count)
+    assert client.post("/api/v1/materials", json=count).status_code == 409
+    edit = {
+        **count,
+        **updated,
+        "location": "二号架",
+        "action": "更新资料",
+        "reason": "移库",
+    }
+    assert (
+        client.post("/api/v1/materials", json={**edit, "quantity": 0}).status_code
+        == 400
+    )
+    endpoint(client, "materials", edit)
+    login(client, "owner")
+    assert client.post("/api/v1/materials", json=draft).status_code == 403
+    item_id = item["id"]
+    history = endpoint(client, f"materials/{item_id}")["movements"]
+    assert [m["change"] for m in history] == [0, -5, 30]
+    assert history[1]["snapshot"]["location"] == "物料架"
+    assert endpoint(client, "inventory")["materials"][0]["location"] == "二号架"
+    login(client, "s01")
+    assert client.get(f"/api/v1/materials/{item_id}").status_code == 403
+    assert client.post("/api/v1/materials", json=draft).status_code == 403
+
+
+def test_asset_edit_and_kit_retirement(client):
+    kit = endpoint(client, "inventory")["kits"][0]
+    pk = kit["id"]
+    update = dict(id=pk, name="新名称", batch="MK", received=today(), reason="核实名称")
+    endpoint(client, "assets/update", update)
+    assert endpoint(client, "inventory")["kits"][0]["name"] == "新名称"
+    move = endpoint(client, f"assets/{pk}")["movements"][0]
+    assert (
+        move["change"] == 0
+        and move["action"] == "更新资料"
+        and kit["name"] in move["reason"]
+    )
+    endpoint(
+        client,
+        "assets/move",
+        dict(id=pk, status="出库", location="仓库", reason="交还"),
+    )
+    assert len(endpoint(client, "inventory")["kits"]) == 9
+    login(client, "owner")
+    assert client.post("/api/v1/assets/update", json=update).status_code == 403
 
 
 def test_task_assignment_compatibility_and_access(client):

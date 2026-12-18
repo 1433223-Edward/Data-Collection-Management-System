@@ -114,6 +114,48 @@
 |`version` |INTEGER|—|—|
 |`active` |INTEGER|—|—|
 
+## device_changes
+
+|字段|类型|非空约束|默认值|
+|---|---|---|---|
+|`id` *|INTEGER|—|—|
+|`site_id` |INTEGER|是|—|
+|`scene` |TEXT|是|—|
+|`device` |TEXT|是|—|
+|`label` |TEXT|是|—|
+|`part` |TEXT|是|—|
+|`day` |TEXT|是|—|
+|`phase` |TEXT|是|—|
+|`serial` |TEXT|是|—|
+|`reason` |TEXT|是|—|
+|`actor` |INTEGER|是|—|
+|`stamp` |TEXT|是|—|
+|`revision` |INTEGER|是|1|
+|`void` |INTEGER|是|0|
+
+## device_downtime
+
+|字段|类型|非空约束|默认值|
+|---|---|---|---|
+|`id` *|INTEGER|—|—|
+|`site_id` |INTEGER|是|—|
+|`scene` |TEXT|是|—|
+|`device` |TEXT|是|—|
+|`label` |TEXT|是|—|
+|`kind` |TEXT|是|—|
+|`start` |TEXT|是|—|
+|`end` |TEXT|—|—|
+|`reason` |TEXT|是|—|
+|`actor` |INTEGER|是|—|
+|`stamp` |TEXT|是|—|
+|`restored_by` |INTEGER|—|—|
+|`restored_at` |TEXT|—|—|
+|`restore_reason` |TEXT|—|—|
+|`void_by` |INTEGER|—|—|
+|`void_at` |TEXT|—|—|
+|`void_reason` |TEXT|—|—|
+|`revision` |INTEGER|是|1|
+
 ## device_imports
 
 |字段|类型|非空约束|默认值|
@@ -153,6 +195,43 @@
 |`stamp` |TEXT|—|—|
 |`actor` |INTEGER|—|—|
 |`visibility` |TEXT|—|—|
+
+## equipment_commissions
+
+|字段|类型|非空约束|默认值|
+|---|---|---|---|
+|`device_id` *|INTEGER|—|—|
+|`day` |TEXT|是|—|
+
+## equipment_kits
+
+|字段|类型|非空约束|默认值|
+|---|---|---|---|
+|`site_id` *|INTEGER|是|—|
+|`scene` *|TEXT|是|—|
+|`number` *|TEXT|是|—|
+|`parts` |TEXT|是|—|
+|`revision` |INTEGER|是|—|
+|`updated` |TEXT|是|—|
+
+## equipment_log
+
+|字段|类型|非空约束|默认值|
+|---|---|---|---|
+|`id` *|INTEGER|—|—|
+|`site_id` |INTEGER|是|—|
+|`scene` |TEXT|是|—|
+|`number` |TEXT|是|—|
+|`device` |TEXT|是|—|
+|`name` |TEXT|是|—|
+|`component` |TEXT|是|—|
+|`action` |TEXT|是|—|
+|`reason` |TEXT|是|—|
+|`before` |TEXT|是|—|
+|`after` |TEXT|是|—|
+|`actor` |INTEGER|是|—|
+|`stamp` |TEXT|是|—|
+|`revision` |INTEGER|是|—|
 
 ## events
 
@@ -337,6 +416,37 @@
 |`start` |INTEGER|是|—|
 |`end` |INTEGER|是|—|
 |`reason` |TEXT|是|—|
+
+## material_movements
+
+|字段|类型|非空约束|默认值|
+|---|---|---|---|
+|`id` *|INTEGER|—|—|
+|`site_id` |INTEGER|是|—|
+|`material_id` |INTEGER|是|—|
+|`actor` |INTEGER|是|—|
+|`created_at` |TEXT|是|—|
+|`action` |TEXT|是|—|
+|`reason` |TEXT|是|—|
+|`change` |INTEGER|是|—|
+|`quantity` |INTEGER|是|—|
+|`snapshot` |TEXT|是|—|
+
+## materials
+
+|字段|类型|非空约束|默认值|
+|---|---|---|---|
+|`id` *|INTEGER|—|—|
+|`site_id` |INTEGER|是|—|
+|`name` |TEXT|是|—|
+|`spec` |TEXT|是|—|
+|`unit` |TEXT|是|—|
+|`quantity` |INTEGER|是|—|
+|`location` |TEXT|是|—|
+|`keeper` |TEXT|是|—|
+|`notes` |TEXT|是|—|
+|`revision` |INTEGER|是|—|
+|`updated` |TEXT|是|—|
 
 ## notifications
 

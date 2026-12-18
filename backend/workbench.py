@@ -6,7 +6,7 @@ import re
 from typing import Literal
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, Field
-from .core import ctx, setting, rows, one, require, fail, notify, audit, now
+from .core import today, ctx, setting, rows, one, require, fail, notify, audit, now
 from .cloud_metrics import facts, bounds, selected, metrics
 from .field_roster import directory, key
 from .field import links, own
@@ -14,6 +14,7 @@ from .xdata_archive import archive
 from .xdata import payload
 from .xdata_client import Problem
 from .xdata_check import UP, PASS
+from .device_life import router as life_router
 
 router = APIRouter(prefix="/work")
 CAP = 36_000_000
@@ -151,12 +152,53 @@ def assignments(c, account=None):
     return rows(c, query + " order by day desc,id desc", params)
 
 
+def scheduled(members):
+    current = today()
+    for account, person in members.items():
+        for day, slots in sorted(person["plan"].items()):
+            if day < current:
+                continue
+            for index, slot in enumerate(slots):
+                if (
+                    slot.get("mode") != "培训"
+                    and slot.get("task_id")
+                    and slot["action"] != "排除"
+                ):
+                    yield dict(
+                        id=f"field-{account}-{day}-{index}",
+                        account=account,
+                        day=day,
+                        shift=slot["shift"] or slot["action"],
+                        person=person["name"],
+                        task_id=slot["task_id"],
+                        task_name=slot["task_name"],
+                        scheduled=True,
+                        note=slot["device_name"] + " · " + slot["planned"],
+                        stamp=person["edits"][day]["stamp"],
+                    )
+
+
+@router.get("/instructions")
+def instructions(c=Depends(ctx)):
+    if c.role != "student" and not c.can("ops"):
+        fail("仅供现场人员查看", 403)
+    library = setting(c, "task_sop:" + scene_id(c), {})
+    return {
+        "url": library.get("url", ""),
+        "guidance": library.get("guidance", ""),
+        "items": [
+            {"code": code, **record}
+            for code, record in library.get("records", {}).items()
+        ],
+    }
+
+
 @router.get("/tasks")
 def tasks(c=Depends(ctx)):
     require(c, "ops")
     days, groups = catalog(c)
     editable = c.can("plan")
-    staff = crew(c) if editable else {}
+    staff = crew(c)
     bound = links(c) if staff else {}
     return dict(
         first=min(days),
@@ -165,7 +207,7 @@ def tasks(c=Depends(ctx)):
         capMs=CAP,
         groups=list(groups.values()),
         editable=editable,
-        assignments=assignments(c) if editable else [],
+        assignments=assignments(c) + list(scheduled(staff)),
         people=[
             dict(
                 account=k,
@@ -222,6 +264,7 @@ def tell(c, k, name, message):
 def assign(body: Dispatch, c=Depends(ctx)):
     require(c, "ops")
     require(c, "plan")
+    require(c, "manage")
     k = key(body.account)
     person = crew(c).get(k)
     if not person:
@@ -289,8 +332,13 @@ def close(uid: int, body: Finish, c=Depends(ctx)):
 def mine(c=Depends(ctx)):
     if c.role != "student":
         fail("仅采集员可查看", 403)
-    account = own(c, crew(c))
+    members = crew(c)
+    account = own(c, members)
     items = assignments(c, account) if account else []
+    # Current field assignments follow the latest saved shift, including withdrawals.
+    if account:
+        items.extend(scheduled({account: members[account]}))
+        items.sort(key=lambda r: r["day"])
     if items:
         assigned = {v["id"]: g for g in catalog(c)[1].values() for v in g["variants"]}
         for item in items:
@@ -319,7 +367,7 @@ def devices(start: date | None = None, end: date | None = None, c=Depends(ctx)):
         days, names, records = facts(scene, start.isoformat(), end.isoformat(), members)
     except Problem as exc:
         fail(str(exc), 503)
-    can_open = c.can("people") and c.can("xdata")
+    can_open = (c.can("people") or c.can("roster")) and c.can("xdata")
     grouped = defaultdict(list)
     for r in records:
         grouped[r["day"], r["device_id"]].append(r)
@@ -336,7 +384,16 @@ def devices(start: date | None = None, end: date | None = None, c=Depends(ctx)):
                 dict(
                     name=p["name"] if p else names["user_id"].get(k, k),
                     account=p["account"] if p else None,
-                    slots=p["plan"].get(day, []) if p else [],
+                    slots=[
+                        {
+                            k: slot[k]
+                            for k in ("shift", "action", "planned", "period", "minutes")
+                            if k in slot
+                        }
+                        for slot in p["plan"].get(day, [])
+                    ]
+                    if p
+                    else [],
                     **compact(person),
                 )
             )
@@ -351,3 +408,6 @@ def devices(start: date | None = None, end: date | None = None, c=Depends(ctx)):
         stops=setting(c, "field_roster", {}).get("stops", []),
         canOpen=can_open,
     )
+
+
+router.include_router(life_router)

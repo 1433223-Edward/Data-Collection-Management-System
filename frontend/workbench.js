@@ -1,4 +1,4 @@
-import { api, esc, modal, options, today, toast } from './ui.js'
+import { api, esc, modal, options, toast } from './ui.js'
 
 const hours = (ms) => (ms == null ? '—' : (ms / 3600000).toFixed(2) + ' h')
 const pct = (n) => (n == null ? '—' : (n * 100).toFixed(1) + '%')
@@ -185,6 +185,15 @@ export async function tasks(el, keep = {}) {
    ${bar(g.strictMs / r.capMs)}
    <small>${esc([g.scenario, ...g.tags].filter(Boolean).join(' · ') || '场景和标签尚未填写')}　同类只合计上限进度，待筛结果可能改变进度。</small>
    ${instructions(g.sop)}${variants(g)}
+   <h3>当前分配 · ${assigned.length} 项</h3>
+   ${assigned
+     .map(
+       (
+         a,
+       ) => `<div class="wb-variant"><div class="toolbar"><b>${esc(a.person)}</b>${a.day} · ${esc(a.shift)} · ${esc(a.task_name)}
+   ${a.scheduled ? `<a href="#schedules?day=${a.day}&name=${encodeURIComponent(a.account)}">查看排班 →</a>` : r.editable ? `<button data-close="${a.id}">已完成</button><button data-close="${a.id}">撤回</button>` : ''}</div><small>${esc(a.note)}</small></div>`,
+     )
+     .join('')}
    ${
      r.editable
        ? `<details data-meta><summary>编辑场景和标签</summary><form class="stack">
@@ -192,21 +201,10 @@ export async function tasks(el, keep = {}) {
    <label>所属场景<input name="scenario" maxlength="100" value="${esc(g.scenario)}"></label>
    <label>标签（逗号分隔）<input name="tags" maxlength="240" value="${esc(g.tags.join('，'))}"></label>
    <button>保存场景</button></form></details>
-   <h3>当前分配 · ${assigned.length} 项</h3>
-   ${assigned.map((a) => `<div class="wb-variant"><div class="toolbar"><b>${esc(a.person)}</b>${a.day} · ${a.shift} · ${esc(a.task_name)}<div class="grow"></div><button data-close="${a.id}">已完成</button><button data-close="${a.id}">撤回</button></div><small>${esc(a.note)}</small></div>`).join('')}
    ${
      g.capped || g.missing
-       ? '<div class="field-note">暂停分配，请选择其他任务。已分配的任务请核对后撤回或结束。</div>'
-       : !r.people.length
-         ? '<small>尚无在岗采集员，请先关联人员名单。</small>'
-         : `<form data-dispatch class="stack"><div class="grid">
-   <label>任务编号<select required name="task_id">${options(Object.fromEntries(g.variants.map((v) => [v.id, v.name])), g.variants.find((v) => codeTags(v) === 'HNT')?.id)}</select></label>
-   <label>采集员<select required name="account">${options({ '': '请选择采集员', ...Object.fromEntries(r.people.map((p) => [p.account, p.name + ' · ' + p.account + (p.linked ? '' : '（未绑定）')])) })}</select></label>
-   <label>采集日期<input type="date" name="day" required value="${today()}"></label>
-   <label>班次<select name="shift">${['全天', '早班', '中班', '晚班', '临时班'].map((k) => `<option>${k}</option>`).join('')}</select></label></div>
-   <input name="note" aria-label="任务说明" placeholder="任务说明（可选）" maxlength="300">
-   <small>仅分配本地任务，不修改排班或云端数据。已绑定人员会在首页和站内信收到任务。</small>
-   <button class="primary">分配任务</button></form>`
+       ? '<div class="field-note">暂停分配，请选择其他任务。</div>'
+       : `<p>选择任务编号，在排班中指定设备、人员和时间。</p><div class="toolbar">${g.variants.map((v) => `<a class="btn primary" data-dispatch href="#schedules?task=${encodeURIComponent(v.id)}">安排 ${esc(v.name)} →</a>`).join('')}</div>`
    }`
        : ''
    }</div>`,
@@ -227,9 +225,7 @@ export async function tasks(el, keep = {}) {
       f.onsubmit = (e) => {
         e.preventDefault()
         const d = Object.fromEntries(new FormData(f))
-        return f.hasAttribute('data-dispatch')
-          ? change('assign', d)
-          : change('labels', { family: g.key, ...d })
+        return change('labels', { family: g.key, ...d })
       }
     for (const b of box.querySelectorAll('[data-close]'))
       b.onclick = () =>
@@ -246,172 +242,46 @@ export async function myTasks(el) {
       `<section class="panel stack"><h2>我的采集任务</h2>${jobs.map((a) => `<div><b>${a.day} · ${a.shift} · ${esc(a.task_name)}　${esc(a.title)}</b><p>${esc(a.note)}</p>${instructions(a.sop)}${a.blocked ? '<span class="badge">暂停采集，请联系领班改派</span>' : ''}</div>`).join('')}</section>`,
     )
 }
-const shiftText = (slots) =>
-  slots
-    .map((s) =>
-      [
-        s.shift,
-        s.action,
-        s.planned ? '计划 ' + s.planned : '',
-        s.period ? '到场 ' + s.period : s.minutes ? '到场 ' + s.minutes + ' 分钟' : '',
-      ]
-        .filter(Boolean)
-        .join(' · '),
-    )
-    .join('，') || '无排班登记'
-export async function devices(el, query = '') {
-  const r = await api('/work/devices' + query)
-  const ids = Object.keys(r.devices).sort((a, b) =>
-    r.devices[a].localeCompare(r.devices[b], 'zh', { numeric: true }),
-  )
-  const stats = (id) => {
-    const records = r.entries.filter((d) => d.device === id && !d.missing && !r.stops.includes(d.day))
-    const hits = records.filter((d) => d.uploadedMs >= 28800000).length
-    return `<button class="wb-card" data-device="${esc(id)}"><header><b>${esc(r.devices[id])}</b><span>${hits} / ${records.length} 天</span></header>${bar(hits / (records.length || 1))}<small>满 8 h 占比　${records.length ? pct(hits / records.length) : '—'}</small></button>`
+export async function devices(el) {
+  const params = new URLSearchParams(location.hash.split('?')[1])
+  if (params.has('downtime')) {
+    const { downtime } = await import('./downtime.js')
+    return downtime(el, params)
   }
-  el.innerHTML = `<section class="panel stack wb">
-  <header><h2>单台设备录制满 8 小时</h2><a href="#overview">运营总览 →</a></header>
-  <form class="toolbar"><input type="date" name="start" required aria-label="起始日期" value="${r.start}">至<input type="date" name="end" required aria-label="结束日期" value="${r.end}"><button class="primary">查询</button><button type="button" data-latest>最近同步</button></form>
-  <small>${r.fieldSite ? esc(r.fieldSite) + '名单内人员' : '当前场景'} · 已同步 ${r.days.length} 天。按上传时长计算，分母为该设备有完整数据的非停产日。点击设备查看明细。</small>
-  <div class="wb-grid">${ids.map(stats).join('') || '<small>所选日期没有设备采集记录</small>'}</div>
-  </section>
-  <section class="panel stack wb">
-    <header><h2>逐日明细</h2><div class="toolbar">
-      <select aria-label="设备月份" data-month></select>
-      <select aria-label="选择设备" data-machine>${options({ '': '全部设备', ...Object.fromEntries(ids.map((id) => [id, r.devices[id]])) })}</select>
-      <button type="button" data-hits aria-pressed="false">只看达标日</button>
-    </div></header>
-    <div class="toolbar device-legend"><b>上传时长（小时）</b>
-      <small><i class="hit"></i>≥ 8 h</small><small><i class="near"></i>6 至不足 8 h</small><small><i></i>不足 6 h</small><small>— 缺报或未同步</small>
-    </div>
-    <small>点数字看该设备的人员明细，点日期看当天全部所选设备。悬停可查看精确时长、有效时长和待筛条数。</small>
-    <div class="device-sheet" data-days></div>
-  </section>`
-  const pick = el.querySelector('[data-machine]'),
-    month = el.querySelector('[data-month]'),
-    hits = el.querySelector('[data-hits]'),
-    target = el.querySelector('[data-days]')
-  const dates = []
-  for (let t = Date.parse(r.start); t <= Date.parse(r.end); t += 86400000)
-    dates.push(new Date(t).toISOString().slice(0, 10))
-  const stops = new Set(r.stops),
-    synched = new Set(r.days)
-  const cells = new Map(r.entries.map((d) => [d.day + '|' + d.device, d]))
-  const valid = (d) => d && !d.missing && d.uploadedMs != null
-  const reached = (d) => valid(d) && !stops.has(d.day) && d.uploadedMs >= 28800000
-  const months = [...new Set(dates.map((d) => d.slice(0, 7)))]
-  const last = r.entries.find((d) => valid(d) && !stops.has(d.day))?.day || r.days[0] || r.end
-  month.innerHTML = options(
-    Object.fromEntries(
-      months.map((m) => [
-        m,
-        m +
-          ' · 全部设备 ' +
-          r.entries.filter((d) => d.day.startsWith(m) && reached(d)).length +
-          ' 次达标',
-      ]),
-    ),
-    last.slice(0, 7),
-  )
-  const columns = () => (pick.value ? [pick.value] : ids)
-  const values = (v) =>
-    `<span>上传 <b>${hours(v.uploadedMs)}</b></span><span>有效 <b>${hours(v.strictMs)}</b></span><span>待筛 <b>${v.pending} 条</b>${v.missing ? ' · 缺时长' : ''}</span>`
-  function showDay(date, device) {
-    const rows = (device ? [device] : columns()).map((id) => cells.get(date + '|' + id)).filter(Boolean)
-    const panel = modal(
-      date + ' · ' + (device ? r.devices[device] : '设备明细'),
-      `<div class="stack">
-    <small>这里列出该设备实际上传人员的全天排班，班次时间不代表设备使用起止时间。</small>
-    ${rows
-      .map(
-        (
-          d,
-        ) => `<div class="wb-day"><div class="wb-device-total"><b>${esc(r.devices[d.device])}</b>${values(d)}</div>
-    ${d.people.map((p) => `<div class="wb-worker"><div>${p.account ? `<a href="#users?account=${encodeURIComponent(p.account)}&start=${r.start}&end=${r.end}&day=${d.day}">${esc(p.name)} →</a>` : esc(p.name)}<br><small>${esc(shiftText(p.slots))}</small></div>${values(p)}</div>`).join('') || '<small>查看个人明细需要人员和云端报表权限。</small>'}</div>`,
-      )
-      .join('')}
-    </div>`,
-    )
-    panel.closest('dialog').classList.add('machine-details')
+  if (params.has('life')) {
+    const { life } = await import('./device-life.js')
+    return life(el, params)
   }
-  function cell(d) {
-    if (!d) return '<td class="blank">—</td>'
-    const color = !valid(d)
-      ? 'blank'
-      : d.uploadedMs >= 28800000
-        ? 'hit'
-        : d.uploadedMs >= 21600000
-          ? 'near'
-          : ''
-    const label =
-      d.day +
-      ' ' +
-      r.devices[d.device] +
-      ' · 上传 ' +
-      (valid(d) ? d.uploadedMs / 3600000 + ' 小时' : '时长缺失') +
-      ' · 有效 ' +
-      hours(d.strictMs) +
-      ' · 待筛 ' +
-      d.pending +
-      ' 条'
-    const hoursRaw = d.uploadedMs / 3600000
-    const rounded = hoursRaw.toFixed(3)
-    const below = (rounded === '8.000' || rounded === '6.000') && hoursRaw < Number(rounded)
-    const display = valid(d) ? (below ? '&lt;' : '') + rounded : '待核'
-    return `<td class="device-value ${color}"><button data-cell="${esc(d.device)}" aria-label="${esc(label)}" title="${esc(label)}">${display}</button></td>`
-  }
-  function render() {
-    const filter = hits.getAttribute('aria-pressed') === 'true',
-      cols = columns()
-    hits.classList.toggle('primary', filter)
-    for (const b of el.querySelectorAll('[data-device]'))
-      b.setAttribute('aria-pressed', String(b.dataset.device === pick.value))
-    const body = dates
-      .filter((day) => day.startsWith(month.value))
-      .map((day) => {
-        const row = cols.map((id) => cells.get(day + '|' + id)),
-          n = row.filter(reached).length,
-          known = row.filter(valid).length
-        if (filter && !n) return ''
-        const label =
-          day.slice(5).replace('-', '/') + ' 周' + '日一二三四五六'[new Date(day).getUTCDay()]
-        const status = stops.has(day)
-          ? '停产'
-          : !synched.has(day)
-            ? '未同步'
-            : known
-              ? n + ' / ' + known
-              : row.some(Boolean)
-                ? '待核'
-                : '未上报'
-        return `<tr data-date="${day}"><th scope="row">${row.some(Boolean) ? `<button data-open-day>${label}</button>` : label}</th>${row.map(cell).join('')}<td>${status}</td></tr>`
-      })
-      .join('')
-    target.innerHTML = body
-      ? `<table class="device-matrix" aria-label="设备逐日上传时长"><thead><tr><th scope="col">日期</th>${cols.map((id) => `<th scope="col">${esc(r.devices[id])}</th>`).join('')}<th scope="col">达标 / 已报</th></tr></thead><tbody>${body}</tbody></table>`
-      : '<div class="empty">所选条件下没有达标日</div>'
-    target.scrollTop = target.scrollLeft = 0
-  }
-  target.onclick = (e) => {
-    const b = e.target.closest('button')
-    if (b) showDay(b.closest('tr').dataset.date, b.dataset.cell)
-  }
-  hits.onclick = () => {
-    hits.setAttribute('aria-pressed', String(hits.getAttribute('aria-pressed') !== 'true'))
-    render()
-  }
-  pick.onchange = month.onchange = render
-  for (const b of el.querySelectorAll('[data-device]'))
-    b.onclick = () => {
-      pick.value = pick.value === b.dataset.device ? '' : b.dataset.device
-      render()
+  const { equipment } = await import('./equipment.js')
+  return equipment(el, params)
+}
+
+export function recordingSummary(el) {
+  el.innerHTML = `<summary>单台设备录制满 8 小时</summary><div class="stack" data-output></div>`
+  const area = el.querySelector('[data-output]')
+  async function render(query = '') {
+    const r = await api('/work/devices' + query)
+    area.innerHTML = `<form class="toolbar"><input type="date" name="start" required aria-label="起始日期" value="${r.start}">至<input type="date" name="end" required aria-label="结束日期" value="${r.end}"><button class="primary">查询</button></form>
+    <small>按已同步且时长完整的非停产日统计。各设备显示达到 8 小时的天数和占比。</small>
+    <div class="wb-grid">${
+      Object.entries(r.devices)
+        .map(([id, name]) => {
+          const records = r.entries.filter(
+            (d) => d.device === id && !d.missing && !r.stops.includes(d.day),
+          )
+          const hits = records.filter((d) => d.uploadedMs >= 28800000).length
+          return `<div class="wb-card"><header><b>${esc(name)}</b><span>${hits} / ${records.length} 天</span></header>${bar(hits / (records.length || 1))}<small>满 8 h 占比　${records.length ? pct(hits / records.length) : '—'}</small></div>`
+        })
+        .join('') || '<small>所选日期没有设备记录</small>'
+    }</div>`
+    area.querySelector('form').onsubmit = (e) => {
+      e.preventDefault()
+      return render('?' + new URLSearchParams(new FormData(e.target)))
     }
-  el.querySelector('form').onsubmit = (e) => {
-    e.preventDefault()
-    return devices(el, '?' + new URLSearchParams(new FormData(e.target)))
   }
-  el.querySelector('[data-latest]').onclick = () => devices(el)
-  render()
+  el.ontoggle = () => {
+    if (el.open && !area.children.length) return render()
+  }
 }
 
 export function dailyShare(r) {

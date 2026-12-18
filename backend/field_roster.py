@@ -200,6 +200,46 @@ def sync_source(c):
     )
 
 
+def enroll(c, uid, data):
+    """Bind an operator-confirmed cloud identity even before the next workbook refresh."""
+    scene = setting(c, "cloud_scene")
+    members = directory(c)
+    account = clean(data["cloudAccount"])
+    k = key(account)
+    name = clean(data["name"])
+    if (
+        not scene
+        or members is None
+        or not account
+        or len(account) > 80
+        or len(name) > 60
+    ):
+        fail("请先配置现场名单并核对云端账号")
+    if k in members:
+        if members[k]["group"] != "active" or members[k]["name"] != name:
+            fail("云端账号与已有名单不符，不能自动绑定", 409)
+    else:
+        if any(p["name"] == name for p in members.values()):
+            fail("名单已有同名人员，请先核实原账号", 409)
+        extra = setting(c, "new_members:" + str(scene), {})
+        extra[k] = dict(
+            account=account,
+            name=name,
+            pinyin=clean(data["username"]),
+            role="采集学生",
+            status="在岗",
+            payScope="计入",
+            group="active",
+            plan={},
+        )
+        save(c, "new_members:" + str(scene), extra)
+    c.db.execute(
+        "insert into field_links(site_id,account,user_id) values(?,?,?)",
+        (c.site, k, uid),
+    )
+    audit(c, "建档并绑定现场名单", uid)
+
+
 def directory(c):
     cfg = setting(c, "field_roster")
     if cfg is None:
@@ -217,6 +257,10 @@ def directory(c):
         base = json.loads(source["payload"])
     else:
         base = source_file(cfg)
+    # A later workbook entry takes precedence, including departures.
+    extra = setting(c, "new_members:" + str(cfg["scene"]), {})
+    if extra:
+        base = {**extra, **base}
     # Never mutate cached workbook objects. Resolve the most recent revision per person-day.
     members = {k: {**p, "plan": dict(p["plan"]), "edits": {}} for k, p in base.items()}
     # Workbook entries are explicit human decisions. Device dispatch fills gaps only.
@@ -260,7 +304,11 @@ def directory(c):
                 id=edit["id"], stamp=edit["stamp"], manual=edit["segments"] is not None
             )
             if edit["segments"] is not None:
-                m["plan"][d] = json.loads(edit["segments"])
+                saved = json.loads(edit["segments"])
+                if c.role == "student":
+                    for slot in saved:
+                        slot.pop("training_group", None)
+                m["plan"][d] = saved
     return members
 
 

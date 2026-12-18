@@ -111,7 +111,6 @@
 }
 .field-group > summary,
 .field-slip > summary,
-.dispatch,
 .field-person {
   display: grid;
   align-items: center;
@@ -121,8 +120,7 @@
   overflow-wrap: anywhere;
 }
 .field-group > summary:hover,
-.field-slip > summary:hover,
-.dispatch:not(.muted):hover {
+.field-slip > summary:hover {
   background: var(--light);
   border-radius: 8px;
 }
@@ -187,17 +185,9 @@
 .field-person {
   border-top: 1px solid var(--line);
 }
-.dispatch {
-  grid-template-columns: 1fr 1.25fr 2fr 98px;
-  border-bottom: 1px solid var(--line);
-}
-.dispatch.muted,
 .field-part {
   background: var(--bg);
   border-radius: 10px;
-}
-.dispatch .badge {
-  margin: 2px;
 }
 dialog.field-dialog {
   width: min(760px, 94vw);
@@ -227,6 +217,24 @@ dialog.field-dialog {
 .field-edit [hidden] {
   display: none;
 }
+.field-resources {
+  display: grid;
+  grid-template-columns: minmax(125px, 1fr) minmax(0, 2.4fr);
+  gap: 10px;
+}
+.field-resources select {
+  width: 100%;
+  text-overflow: ellipsis;
+}
+.field-apply .plan-slots {
+  margin-block: 0;
+}
+.field-apply .plan-slots button {
+  min-height: 65px;
+}
+.field-shifts {
+  overflow-wrap: anywhere;
+}
 @media (max-width: 1040px) {
   .field-kpi {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -236,15 +244,24 @@ dialog.field-dialog {
   }
 }
 @media (max-width: 660px) {
+  .field-resources {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .field-top {
     padding: 16px;
   }
-  .field-top input {
-    font-size: 12px;
-    width: calc(50% - 16px);
-    padding: 6px 3px;
+  .field-top input[type='date'] {
+    width: 0;
+    flex: 1 0 116px;
+    padding: 6px 4px;
   }
-  .dispatch,
+  .field-top form button {
+    flex-grow: 1;
+    padding-inline: 8px;
+  }
+  .field-top form {
+    gap: 6px;
+  }
   .field-person,
   .field-slip > summary,
   .field-group > summary {
@@ -252,10 +269,6 @@ dialog.field-dialog {
     gap: 6px;
     font-size: 13px;
   }
-  .dispatch.muted {
-    display: none;
-  }
-  .dispatch > div:nth-child(even),
   .field summary > *:nth-child(even) {
     text-align: right;
   }

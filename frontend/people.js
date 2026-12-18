@@ -17,7 +17,7 @@ const site = () =>
   user.site_id || Number(new URLSearchParams(location.hash.split('?')[1]).get('site')) || 1
 const map = (s) => Object.fromEntries(s.split(' ').map((x) => [x, x]))
 const btn = (k, l) => `<button data-act="${k}">${l}</button>`
-import { roles, labels, accountTools } from './accounts.js'
+import { roles, accountTools } from './accounts.js'
 function share(ref = '') {
   let link =
     location.href.split('#')[0] +
@@ -25,64 +25,6 @@ function share(ref = '') {
     site() +
     (ref ? '&ref=' + encodeURIComponent(ref) : '')
   return `<div class="toolbar"><img width="114" alt="报名二维码" src="/api/v1/qr?text=${encodeURIComponent(link)}"><a style="overflow-wrap:anywhere;flex:1" href="${esc(link)}">${esc(link)}</a></div>`
-}
-async function apply(el) {
-  let r = await api('/applications/public?site_id=' + site())
-  el.innerHTML = `<section class="welcome"><h1>触觉数据采集员招募</h1><p>在校内授权场景佩戴触觉手套，完成指定的日常操作。通过培训和实操后，自主提交可用时段。</p><a class="btn" href="#simulator">先试算工资</a></section><div class="panel stack"><h2>工作安排</h2>早班 08:30–12:30 · 中班 12:30–17:30 · 晚班 17:30–22:30<p>整班津贴 + 上传奖励 + 有效绩效。临时班按有效时长计酬，最终以审核明细为准。</p>${r.courses.map((x) => `<details><summary>${esc(x.title)}</summary>${esc(x.body)}</details>`).join('')}<details><summary>没有经验可以参加吗？</summary>可以。请按顺序完成学习和考试，遵守保密要求。提交意愿后需等待排班确认。</details><button class="primary">填写报名表</button>${r.demo ? '演示邀请码 LY2026' : ''}${share()}</div>`
-  const signup = el.querySelector('button')
-  signup.textContent = user.id ? '当前已登录，请退出后注册新账号' : '注册采集员账号'
-  signup.disabled = !!user.id
-  signup.insertAdjacentHTML(
-    'beforebegin',
-    '<div class="field-note">新人凭报名邀请码注册，提交后可登录查看审核进度。已在岗的采集员和管理人员请联系管理员开通。</div>',
-  )
-  signup.onclick = () => {
-    let draft = JSON.parse(sessionStorage.join || '{}')
-    let b = form(
-      '新采集员注册',
-      {
-        username: '用户名（字母、数字或汉字）',
-        password: ['密码（至少 8 位）', 'password'],
-        confirmPassword: ['再次输入密码', 'password'],
-        invite: '报名邀请码',
-        name: '姓名',
-        contact: '联系方式',
-        school: '学校',
-        major: '专业',
-        grade: '年级',
-        period: '预计参与周期',
-        availability: '每周可用时间',
-        flex: ['愿意临时补位', 'checkbox'],
-        ref: '推荐码?',
-        note: '备注?',
-        ...(r.brand.extra ? { extra: r.brand.extra + '?' } : {}),
-      },
-      async (data) => {
-        if (data.password !== data.confirmPassword) throw Error('两次输入的密码不一致')
-        delete data.confirmPassword
-        await api('/applications?site_id=' + site(), {
-          ...data,
-          extra: { [r.brand.extra || '补充']: data.extra },
-        })
-        delete sessionStorage.join
-        location.hash = 'login'
-        toast('报名成功，请登录查看审核状态')
-      },
-      { ...draft, ref: new URLSearchParams(location.hash.split('?')[1]).get('ref') || draft.ref },
-    )
-    for (const input of b.querySelectorAll('input[type=password]')) {
-      input.autocomplete = 'new-password'
-      input.minLength = 8
-      input.maxLength = 128
-    }
-    b.oninput = () => {
-      let d = Object.fromEntries(new FormData(b.querySelector('form')))
-      delete d.confirmPassword
-      delete d.password
-      delete d.invite
-      sessionStorage.join = JSON.stringify(d)
-    }
-  }
 }
 async function profile(uid, legacy = false) {
   if (
@@ -159,7 +101,7 @@ async function profile(uid, legacy = false) {
 }
 async function users(el) {
   let data = await api('/users')
-  let mentors = Object.fromEntries(data.filter((x) => x.qualified).map((x) => [x.id, x.name]))
+
   el.innerHTML = '<div class="panel"></div>'
   if (user.role === 'admin') {
     const panel = document.createElement('div')
@@ -176,7 +118,7 @@ async function users(el) {
       name: '姓名',
       username: '账号',
       status: '参与状态',
-      role: ['角色', (x) => roles[x.role]],
+      role: ['身份', (x) => roles[x.role] || '历史账号'],
       major: '专业',
       grade: '年级',
       contact: '联系方式',
@@ -185,10 +127,9 @@ async function users(el) {
     },
     (r) =>
       btn('profile', '档案') +
-      btn('edit', '审核 / 修改') +
-      btn('msg', '私信') +
-      btn('ref', '推荐人') +
-      (user.role === 'admin' && r.id !== user.id ? btn('role', '角色') : ''),
+      (can('manage') && r.id !== user.id
+        ? btn('edit', '修改') + btn('msg', '私信') + btn('role', '身份')
+        : ''),
     async (a, r) => {
       if (a === 'profile') return profile(r.id)
       if (a === 'edit')
@@ -199,9 +140,9 @@ async function users(el) {
           {
             status: [
               '状态',
-              map('已报名 待审核 待培训 学习中 待考试 待实操 试采集 正式采集 机动人员 暂停参与 退出'),
+              map(r.role === 'student' ? '正式采集 机动人员 暂停参与 退出' : '在职 暂停参与 退出'),
             ],
-            mentor: ['带教?', { '': '未分配', ...mentors }],
+
             skills: '资格（逗号分隔）?',
             reason: '审核说明?',
           },
@@ -213,12 +154,6 @@ async function users(el) {
         return form('发给 ' + r.name, { text: ['内容', 'textarea'] }, (d) =>
           api('/notifications', { ...d, user_id: r.id }),
         )
-      return form('变更推荐人', { referrer: ['推荐人', mentors], reason: '原因' }, (d) => upd(r, d), r)
-    },
-    {
-      批量通过报名: async (list) => {
-        for (let r of list) if (r.status === '待审核') await upd(r, { status: '待培训' })
-      },
     },
   )
 }
@@ -226,7 +161,7 @@ async function referrals(el) {
   let [data, us] = await Promise.all([api('/referrals'), api('/users')])
   let learners = us.filter((x) => x.mentor === user.id && x.status === '待实操')
   el.innerHTML = `<section class="panel stack"><h2>我的推荐码　${esc(user.code)}</h2>${user.qualified ? share(user.code) : '取得资格后可邀请新人'}<div id="mentors"></div></section><section class="panel stack"><h2>推荐关系</h2><div id="refs"></div><h2>奖励明细</h2><div id="rewards"></div></section>`
-  if (learners.length)
+  if (learners.length && !user.readOnly)
     table(
       el.querySelector('#mentors'),
       learners,
@@ -244,9 +179,7 @@ async function referrals(el) {
     data.rewards,
     { day: '日期', newcomer: '新人', user_id: '受益人', stage: '阶段', amount: '金额', status: '状态' },
     (row) =>
-      (can('people') || can('pay')) && row.status === '待审核'
-        ? btn('已确认', '确认') + btn('已撤销', '撤销')
-        : '',
+      can('manage') && row.status === '待审核' ? btn('已确认', '确认') + btn('已撤销', '撤销') : '',
     async (status, row) => {
       await api('/referrals/' + row.id, { status })
       refresh()
@@ -267,6 +200,7 @@ async function feedback(el) {
   let data = await api('/feedback')
   el.innerHTML =
     '<div class="panel stack"><header><h2>问题记录</h2><button class="primary">提交反馈</button></header><small>提交设备故障、排班调整或薪资复核等问题，在这里查看处理进度和回复。</small><div></div></div>'
+  el.querySelector('button').hidden = !!user.readOnly
   el.querySelector('button').onclick = () => {
     let b = form(
       '反馈 · 匿名仅隐藏处理列表中的姓名，系统仍保留关联及审计。请勿在正文和附件中透露身份。',
@@ -292,7 +226,7 @@ async function feedback(el) {
       result: '处理结果',
     },
     (x) =>
-      btn('view', '详情') + (can('people') && x.status !== '已归档' ? btn('handle', '推进处理') : ''),
+      btn('view', '详情') + (can('manage') && x.status !== '已归档' ? btn('handle', '推进处理') : ''),
     async (a, r) => {
       if (a === 'handle')
         return form(r.status + ' → 下一状态', { result: '处理结果' }, (d) =>
@@ -309,8 +243,8 @@ async function feedback(el) {
 }
 async function settings(el) {
   let s = await api('/settings')
-  el.innerHTML = `<div class="panel stack"><h2>场地与权限</h2><div class="toolbar"><button>品牌与招募</button><button>培训与推荐规则</button>${user.role === 'admin' ? '<select>' + options(roles, 'lead') + '</select><button>角色权限</button>' : ''}</div></div><section class="panel stack"><h2>操作审计 · 最近 500 条</h2><div></div></section>`
-  let [brand, rule, role] = el.querySelectorAll('button')
+  el.innerHTML = `<div class="panel stack"><h2>场地与权限</h2><div class="toolbar"><button>平台设置</button><button>培训与推荐规则</button><a class="btn" href="#recruit">报名设置</a></div></div><section class="panel stack"><h2>操作审计 · 最近 500 条</h2><div></div></section>`
+  let [brand, rule] = el.querySelectorAll('button')
   if (user.cloudScene && can('people'))
     brand.parentElement.insertAdjacentHTML(
       'beforeend',
@@ -322,12 +256,11 @@ async function settings(el) {
       {
         name: '平台名称?',
         logo: 'Logo HTTPS 链接?',
-        invite: '报名邀请码（留空关闭）?',
-        extra: '自定义报名字段?',
+
         auto: ['自动生成日报与周报', 'checkbox'],
       },
-      ({ invite, ...brand }) => api('/settings', { invite, brand }),
-      { ...s.brand, invite: s.invite },
+      (brand) => api('/settings', { brand: { ...s.brand, ...brand } }),
+      s.brand,
     )
   rule.onclick = () =>
     form(
@@ -361,17 +294,18 @@ async function settings(el) {
         ...s.rules,
       },
     )
-  if (role)
-    role.onclick = () => {
-      let key = el.querySelector('select').value
-      if (key === 'admin') return toast('系统管理员保留全部权限')
-      form(
-        roles[key],
-        Object.fromEntries(Object.entries(labels).map(([k, v]) => [k, [v, 'checkbox']])),
-        (d) => api('/settings', { roles: { ...s.roles, [key]: Object.keys(d).filter((k) => d[k]) } }),
-        Object.fromEntries(s.roles[key].map((x) => [x, true])),
-      )
-    }
+  if (user.readOnly) {
+    for (const button of [brand, rule])
+      button.onclick = () =>
+        modal(
+          button.textContent,
+          '<div class="stack">' +
+            Object.entries(button === brand ? s.brand : s.rules)
+              .map(([k, v]) => '<p>' + esc(k) + '　' + esc(v) + '</p>')
+              .join('') +
+            '</div>' || '使用默认配置',
+        )
+  }
   table(el.querySelector('section div'), s.audit, {
     stamp: '时间',
     user_id: '操作人',
@@ -379,8 +313,23 @@ async function settings(el) {
     object: '对象',
   })
 }
+export function changePassword() {
+  form('修改密码', { old: ['原密码', 'password'], new: ['新密码', 'password'] }, (d) =>
+    api('/auth/password', d),
+  )
+}
 export async function render(page, el) {
-  if (page === 'apply') return apply(el)
+  if (page === 'apply' || page === 'recruit') {
+    const { publicApply, adminRecruit } = await import('./recruit.js')
+    return page === 'apply' ? publicApply(el) : adminRecruit(el)
+  }
+  if (page === 'mine' && user.fieldSite && user.role !== 'student') {
+    el.innerHTML = `<section class="panel stack"><h2>${esc(user.name)} · ${roles[user.role]}</h2>
+    <small>${user.readOnly ? '可查看全部管理模块，不能修改业务数据。' : can('manage') ? '原始管理员，可维护账号和业务数据。' : can('plan') ? '已授权安排班次与分派任务。' : '可查看班次和申请，排班由指定领班负责。'}</small>
+    <button>修改个人密码</button><a href="#notifications">消息中心 →</a></section>`
+    el.querySelector('button').onclick = changePassword
+    return
+  }
   if (page === 'users' && user.cloudScene && can('xdata')) {
     const { roster } = await import('./roster.js')
     const params = new URLSearchParams(location.hash.split('?')[1])
@@ -402,6 +351,7 @@ export async function render(page, el) {
     let data = await api('/notifications')
     el.innerHTML =
       '<div class="panel stack"><header><h2>站内信</h2><button>全部已读</button></header><small>这里接收任务分配、排班变更、审核结果和管理人员发来的站内消息。</small><div></div></div>'
+    el.querySelector('button').hidden = !!user.readOnly
     el.querySelector('button').onclick = async () => {
       await api('/notifications', {})
       refresh()
@@ -416,12 +366,6 @@ export async function render(page, el) {
     return
   }
   let mine = page === 'mine'
-  if (!mine && user.role === 'applicant') {
-    el.innerHTML = `<section class="welcome"><h1>${esc(user.name)}，报名已提交</h1><p>当前状态 · ${esc(user.status)}</p>
-    <a class="btn" href="#notifications">查看审核消息</a></section>
-    <section class="panel stack"><h2>接下来怎么做</h2><p>管理员审核后，可按安排参加培训和考核。通过验收并完成名单绑定后，即可查看个人排班和工资。</p><a href="#mine">我的资料与密码 →</a></section>`
-    return
-  }
   if (!mine) {
     let [week, stats] = await Promise.all([
       api('/availability?day=' + today()),

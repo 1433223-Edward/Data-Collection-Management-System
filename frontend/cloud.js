@@ -14,21 +14,25 @@ const fmt = (stamp) =>
   new Date(stamp).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })
 export async function cloudWorkspace(el, showSnapshot, names) {
   const operating = !!user.cloudScene
+  const destination = user.role === 'lead' ? '#tasks' : '#overview'
+  const destinationTitle = user.role === 'lead' ? '任务进度' : '运营总览'
   let runId = 0
   const q = (s) => el.querySelector(s)
   function signIn(msg = '') {
     ++runId
     el.innerHTML = `<section class="panel cloud-login"><div class="stack"><span class="cloud-label">XData　/　预发布环境</span>
-    <h2>登录云平台</h2><p class="muted">使用开通统计权限的 XData 账号。登录后即可拉取授权场景的新数据。</p>
+    <h2>登录云平台</h2><p class="muted">使用开通统计权限的 XData 账号。${user.readOnly ? '当前账号只读，登录后可以查看已同步的历史批次。' : '登录后即可拉取授权场景的新数据。'}</p>
     <form id="cloud-login" autocomplete="off" class="stack"><label>云平台账号<input required maxlength="256" name="username" autocomplete="off" placeholder="请输入预发布账号"></label>
     <label>云平台密码<input required maxlength="1024" type="password" name="password" autocomplete="off" placeholder="仅用于本次登录"></label>
     <div role="alert" class="cloud-error">${esc(msg)}</div><button class="primary">登录并获取场景</button></form>
-    <small>连接 kyklos.staging.ixsparkai.com<br>本机不保存密码。闲置 30 分钟或退出 DCMS 后需重新登录。</small></div>
+    <small>连接 kyklos.staging.ixsparkai.com<br>DCMS 不保存云平台密码。闲置 30 分钟或退出 DCMS 后需重新登录。</small></div>
     <aside class="stack"><h2>按采集日或上传日分析</h2>
     ${
-      operating
-        ? '<div><b>本地已有数据</b><p>查看已同步的产出无需重新登录云平台。</p><a class="btn primary" href="#overview">查看运营总览</a></div><div><b>更新数据</b><p>按采集日拉取并对账后，最新结果自动更新总览和分析。上传日仅用于对照。</p></div>'
-        : `    <div><b>拉取并分析</b><p>选择日期，核对任务、采集员、设备和筛选员数据。报表单独保存，不影响演示成绩与工资。</p></div>
+      user.readOnly
+        ? '<small>拉取和同步由有编辑权限的同事操作。</small><a class="btn" href="#overview">查看运营总览</a>'
+        : operating
+          ? `<div><b>已同步数据</b><p>查看已同步的产出无需重新登录云平台。</p><a class="btn primary" href="${destination}">查看${destinationTitle}</a></div><div><b>更新数据</b><p>按采集日拉取并对账后，最新结果自动更新总览和分析。上传日仅用于对照。</p></div>`
+          : `    <div><b>拉取并分析</b><p>选择日期，核对任务、采集员、设备和筛选员数据。报表单独保存，不影响演示成绩与工资。</p></div>
     <div><b>合并 CSV</b><p>多个日期的明细放在一个文件里，保留日期列。</p></div>
     <div><b>每天一个 CSV</b><p>把每天的文件打包成 ZIP，一次下载整个区间。</p></div>`
     }</aside></section>`
@@ -69,7 +73,7 @@ export async function cloudWorkspace(el, showSnapshot, names) {
     ${operating && user.fieldSite ? `<small>按授权场景和日期拉取，不限设备号。运营总览、档案和工资在本地按${esc(user.fieldSite)}名单匹配。</small>` : ''}
     ${
       operating
-        ? '<a href="#overview">查看已同步的运营总览 →</a>'
+        ? `<a href="${destination}">查看已同步的${destinationTitle} →</a>`
         : `<div class="cloud-export stack"><header><h3>下载云端原表</h3><small>可直接下载，无需先拉取</small></header>
     <div class="cloud-fields">
     <label>报表<select name="kind">${options(names, 'collectors')}</select></label>
@@ -88,6 +92,7 @@ export async function cloudWorkspace(el, showSnapshot, names) {
       working = false
     const path = () => '/cloud/' + scene.value
     function note() {
+      if (user.readOnly) return
       let n = 1 + (Date.parse(v.end.value) - Date.parse(v.start.value)) / 86400000
       const fits =
         batch &&
@@ -146,12 +151,11 @@ export async function cloudWorkspace(el, showSnapshot, names) {
     async function show(list, id, fill) {
       batch = list.find((x) => x.id === +id) || list[0] || null
       if (!batch) {
-        stored.innerHTML =
-          '<section class="panel empty">当前场景暂无本地批次。选择日期后拉取，或直接下载原表。</section>'
+        stored.innerHTML = `<section class="panel empty">当前场景暂无本地批次。${user.readOnly ? '' : '请选择日期后拉取。'}</section>`
         note()
         return
       }
-      if (fill) {
+      if (fill && !user.readOnly) {
         v.start.value = batch.start
         v.end.value = batch.end
         v.basis.value = batch.basis
@@ -179,7 +183,7 @@ export async function cloudWorkspace(el, showSnapshot, names) {
               .map(([k, v]) => `<div class="metric"><small>${k}</small><strong>${v}</strong></div>`)
               .join('')}</div>
             <small>仅统计现场名单内的账号。总览按采集日取最新批次，历史批次的审核结果可能有变化。</small>
-            <div class="toolbar"><a href="#overview">运营总览 →</a><a href="#users">人员管理 →</a></div></section>`
+            <div class="toolbar"><a href="${destination}">${destinationTitle} →</a><a href="#users">人员管理 →</a></div></section>`
         } else showSnapshot(box, data, batch, false, true)
       } catch (e) {
         box.textContent = '当前批次读取失败'
@@ -198,6 +202,12 @@ export async function cloudWorkspace(el, showSnapshot, names) {
         await api('/cloud/logout', {})
         signIn()
       })
+    if (user.readOnly) {
+      const note = document.createElement('small')
+      note.textContent = '当前账号只读，可切换授权场景并查阅已同步的历史批次。'
+      f.replaceWith(note)
+      return busy('正在读取本地批次…', () => history())
+    }
     for (const b of q('#periods').children)
       b.onclick = () => {
         ;[v.start.value, v.end.value] = periods[b.textContent]()

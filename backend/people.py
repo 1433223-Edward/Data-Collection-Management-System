@@ -1,6 +1,6 @@
-import json, secrets, re
+import secrets, re
 from decimal import Decimal
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends
 from .core import (
     ctx,
     public_ctx,
@@ -13,7 +13,8 @@ from .core import (
     rows,
     one,
     password,
-    throttle,
+    save,
+    root_id,
     audit,
     ROLES,
 )
@@ -41,15 +42,21 @@ def history(c, uid, status, reason):
 
 
 def transition(c, uid, status, reason=""):
-    if status not in STATES:
+    if status not in STATES and status != "在职":
         fail("状态无效")
     u = person(c, uid)
     good = status in STATES[7:9]
     role = u["role"]
-    if role in ["student", "trainee", "applicant"]:
-        role = (
-            "student" if good else ("applicant" if status in STATES[:2] else "trainee")
-        )
+    if role == "student" and status not in STATES[7:] and not setting(c, "demo"):
+        fail("新采集员请在培训完成后开通")
+    if role == "student" and status == "在职":
+        fail("请选择采集员状态")
+    if role != "student" and status not in ("在职", "退出", "暂停参与"):
+        fail("请选择管理人员状态")
+    if status in ("退出", "暂停参与"):
+        c.db.execute("delete from sessions where user_id=?", (uid,))
+        if setting(c, "schedule_lead_uid") == uid:
+            save(c, "schedule_lead_uid", None)
     c.db.execute(
         "update users set status=?,qualified=?,role=? where id=?",
         (status, int(good), role, uid),
@@ -59,7 +66,7 @@ def transition(c, uid, status, reason=""):
 
 
 def create_user(
-    c, d, hashed, uid=None, role="applicant", status="待审核", qualified=False
+    c, d, hashed, uid=None, role="student", status="正式采集", qualified=False
 ):
     if not re.fullmatch(r"[\w.-]{2,50}", d["username"]) or not d["name"].strip():
         fail("请检查用户名或姓名")
@@ -85,57 +92,35 @@ def create_user(
 
 @router.get("/applications/public")
 def public(c=Depends(public_ctx)):
+    brand = setting(c, "brand", {})
     return dict(
-        brand=setting(c, "brand", {}),
+        brand={k: brand[k] for k in ("name", "logo") if k in brand},
         demo=setting(c, "demo", False),
         cloudWorkspace=bool(setting(c, "cloud_scene")),
-        courses=rows(
-            c,
-            "select title,body,media from courses where site_id=? and public and active order by position",
-            (c.site,),
-        ),
     )
 
 
 @router.post("/applications")
-def register(data: dict, request: Request, c=Depends(public_ctx)):
-    throttle(c.db, request)
-    if not setting(c, "invite", "") or data.get("invite") != setting(c, "invite"):
-        fail("邀请码有误或报名未开放")
-    if not data["contact"].strip():
-        fail("请填写联系方式")
-    uid = create_user(c, data, password(data["password"]))
-    c.uid = uid
-    c.db.execute(
-        "insert into applications values(?,?,?,?,?,?,?,?)",
-        (
-            uid,
-            data["contact"],
-            data.get("school"),
-            data.get("availability"),
-            int(bool(data.get("flex"))),
-            data.get("period"),
-            json.dumps(data.get("extra", {}), ensure_ascii=False),
-            data.get("note", ""),
-        ),
-    )
-    history(c, uid, "已报名", "自助报名")
-    history(c, uid, "待审核", "等待审核")
-    if data.get("ref"):
-        ref = one(
-            c,
-            "select id from users where site_id=? and code=? and qualified=1",
-            (c.site, data["ref"]),
-        )
-        if not ref:
-            fail("推荐码无效")
-        c.db.execute(
-            "insert into referrals values(?,?,?,?)", (uid, ref["id"], c.site, now())
-        )
-        c.db.execute("update users set mentor=? where id=?", (ref["id"], uid))
-    notify(c, None, "收到新报名 · " + data["name"])
-    audit(c, "报名", uid)
-    return {"id": uid}
+def register():
+    fail("已改为培训后联系领班，由管理员确认并开通账号", 410)
+
+
+@router.post("/schedule-lead")
+def schedule_lead(data: dict, c=Depends(ctx)):
+    require(c, "manage")
+    current = setting(c, "schedule_lead_uid")
+    if "previous" not in data or data["previous"] != current:
+        fail("排班授权已变更，请刷新后重试", 409)
+    uid = data["uid"]
+    if uid is not None:
+        if type(uid) is not int:
+            fail("请选择在职领班")
+        u = person(c, uid)
+        if u["role"] != "lead" or u["status"] != "在职":
+            fail("请选择在职领班")
+    save(c, "schedule_lead_uid", uid)
+    audit(c, "指定排班领班", f"{current} → {uid}")
+    return {"uid": uid}
 
 
 @router.get("/users")
@@ -153,22 +138,25 @@ def users(c=Depends(ctx)):
 
 @router.post("/users")
 def provision(data: dict, c=Depends(ctx)):
-    if c.role != "admin":
-        fail("仅系统管理员可直接建立账号", 403)
+    require(c, "manage")
     role = data["role"]
     if role not in ROLES:
         fail("角色无效")
-    status = {"student": "正式采集", "trainee": "待培训", "applicant": "待审核"}.get(
-        role, "在职"
-    )
+    status = "正式采集" if role == "student" else "在职"
     uid = create_user(
         c,
         data,
         password(data["password"]),
         role=role,
         status=status,
-        qualified=role in ("student", "trainer"),
+        qualified=role == "student",
     )
+    if data.get("cloudAccount"):
+        if role != "student":
+            fail("只可为采集员绑定云端身份")
+        from .field_roster import enroll
+
+        enroll(c, uid, data)
     history(c, uid, status, "管理员建档 · " + data["reason"])
     audit(c, "建档", uid)
     return {"id": uid}
@@ -206,19 +194,31 @@ def profile(uid: int, c=Depends(ctx)):
 
 @router.post("/users/{uid}")
 def edit(uid: int, data: dict, c=Depends(ctx)):
+    require(c, "manage")
     u = person(c, uid)
+    if uid == root_id(c):
+        fail("原始管理员不能停用或降级", 403)
     if "role" in data:
-        if c.role != "admin" or uid == c.uid or data["role"] not in ROLES:
-            fail("仅系统管理员可调整其他账号角色", 403)
-        c.db.execute("update users set role=? where id=?", (data["role"], uid))
-        c.db.execute("delete from sessions where user_id=?", (uid,))
-        history(c, uid, "角色调整", data["role"])
+        role = data["role"]
+        if role not in ROLES or set(data) - {"role", "reason"}:
+            fail("请选择有效身份")
+        if role != u["role"]:
+            if u["status"] in ("退出", "暂停参与"):
+                fail("请先恢复账号")
+            if one(c, "select user_id from field_links where user_id=?", (uid,)):
+                fail("请先从排班中心解除采集员绑定", 409)
+            if setting(c, "schedule_lead_uid") == uid:
+                save(c, "schedule_lead_uid", None)
+            student = role == "student"
+            c.db.execute(
+                "update users set role=?,status=?,qualified=? where id=?",
+                (role, "正式采集" if student else "在职", int(student), uid),
+            )
+            c.db.execute("delete from sessions where user_id=?", (uid,))
+            history(c, uid, "角色调整", role)
     if set(data) - {"role", "reason"}:
         require(c, "people")
-        if (
-            u["role"] not in ["student", "trainee", "applicant", "trainer"]
-            and c.role != "admin"
-        ):
+        if u["role"] != "student" and c.role != "admin":
             fail("不可修改管理人员", 403)
         if data.get("status") and data["status"] != u["status"]:
             transition(c, uid, data["status"], data.get("reason", "人工审核"))

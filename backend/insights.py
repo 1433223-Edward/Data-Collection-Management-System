@@ -27,7 +27,7 @@ router = APIRouter()
 def roster(start: date | None = None, end: date | None = None, c=Depends(ctx)):
     from .cloud_metrics import profiles
 
-    require(c, "people")
+    require(c, "roster")
     require(c, "xdata")
     return profiles(c, start, end)
 

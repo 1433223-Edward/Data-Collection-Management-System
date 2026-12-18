@@ -64,18 +64,20 @@ def initialize(demo=False, add=False, *, config=None, cloud_scene=None):
         if demo:
             from . import ops, plan, pay
 
-            for i, role in enumerate(
-                "owner lead lead2 finance tech manager trainer collector trainee".split(),
-                2,
+            # Preserve IDs referenced by demo shifts and event fixtures.
+            for i, username, role in (
+                (2, "owner", "admin"),
+                (3, "lead", "lead"),
+                (4, "lead2", "lead"),
+                (9, "collector", "collector"),
             ):
                 create_user(
                     c,
-                    dict(username=role, name="演示 · " + role),
+                    dict(username=username, name="演示 · " + username),
                     hashed,
                     i,
-                    role.rstrip("2"),
-                    "待培训" if role == "trainee" else "在职",
-                    role == "trainer",
+                    role,
+                    "在职",
                 )
             for i in range(1, 31):
                 uid = create_user(
@@ -88,7 +90,7 @@ def initialize(demo=False, add=False, *, config=None, cloud_scene=None):
                     ),
                     hashed,
                     i + 10,
-                    "student" if i <= 25 else "trainee",
+                    "student",
                     "正式采集" if i <= 25 else "待培训",
                     i <= 25,
                 )
@@ -115,12 +117,12 @@ def initialize(demo=False, add=False, *, config=None, cloud_scene=None):
                         (sid, uid, now()),
                     )
                     db.execute(
-                        "insert into practical values(null,?,9,?,'{}',1,'演示验收')",
+                        "insert into practical values(null,?,1,?,'{}',1,'演示验收')",
                         (uid, now()),
                     )
             db.execute("insert into referrals values(12,11,1,?)", (now(),))
             db.execute("update users set mentor=11 where id=12")
-            create_user(c, dict(username="applicant", name="报名示例"), hashed)
+            save(c, "schedule_lead_uid", 3)
             ops.seed(c)
             plan.seed(c)
             pay.seed(c)

@@ -92,7 +92,7 @@ export async function operating(page, el, f = {}, previousTab) {
     pending: '待筛',
     passRate: ['已筛通过率', (x) => ratio(x.passRate)],
   }
-  const nav = `<form class="panel stack cloud-filters"><div class="toolbar"><strong>采集范围</strong><input type="date" aria-label="开始日期" name="start" required value="${r.start}">至<input type="date" aria-label="结束日期" name="end" required value="${r.end}"><button class="primary">查询</button><button type="button" id="latest-cloud">最近同步</button><div class="grow"></div><a class="btn" href="#xdata">更新云端数据</a></div></form>`
+  const nav = `<form class="panel stack cloud-filters"><div class="toolbar"><strong>采集范围</strong><input type="date" aria-label="开始日期" name="start" required value="${r.start}">至<input type="date" aria-label="结束日期" name="end" required value="${r.end}"><button class="primary">查询</button><button type="button" id="latest-cloud">最近同步</button><div class="grow"></div><a class="btn" href="#xdata">${user.readOnly ? '查看云端批次' : '更新云端数据'}</a></div></form>`
   const site = r.fieldSite ? `<span class="badge">${esc(r.fieldSite)} · 仅限名单内</span> ` : ''
   const focus = { overview: '按天看全场产出和审核进度' }[page]
   const info = `<header><small>${site}${focus ? focus + ' · ' : ''}场景 ${esc(r.scene)} · 已同步 ${r.daysCovered} / ${r.daysRequested} 天${r.daysCovered < r.daysRequested ? ' · 缺少快照的日期不参与计算' : ''}${available ? ' · 最新截止 ' + esc(stamp(r.cutoff)) : ''}</small>${page === 'overview' ? '<a href="#analytics">查看详细分析 →</a>' : ''}</header>`
@@ -309,8 +309,16 @@ function editDoc(r = {}) {
 }
 async function knowledge(el) {
   let r = await api('/knowledge')
-  el.innerHTML = `<div class="panel stack"><header><h2>文档与操作规范</h2>${can('teach') ? '<button>编写文档</button>' : ''}</header><small>集中维护采集规范、设备操作说明和验收要求。可以搜索正文，培训时用同一份说明。</small><input placeholder="搜索标题或正文"><div id="docs"></div></div>`
-  if (can('teach')) el.querySelector('button').onclick = () => editDoc()
+  const editable = can('teach') && !user.readOnly
+  async function readDoc(x) {
+    const b = modal(
+      x.title,
+      '<div class="prose">' + (await api('/knowledge/preview', { body: x.body })).html + '</div>',
+    )
+    await asset(b, x.attachment, '查看附件')
+  }
+  el.innerHTML = `<div class="panel stack"><header><h2>文档与操作规范</h2>${editable ? '<button>编写文档</button>' : ''}</header><small>集中维护采集规范、设备操作说明和验收要求。可以搜索正文，培训时用同一份说明。</small><input placeholder="搜索标题或正文"><div id="docs"></div></div>`
+  if (editable) el.querySelector('button').onclick = () => editDoc()
   let filter = el.querySelector('input')
   filter.oninput = () =>
     table(
@@ -325,9 +333,8 @@ async function knowledge(el) {
       },
       () =>
         '<button data-act="read">查看</button>' +
-        (can('teach')
-          ? '<button data-act="edit">编辑</button><button data-act="versions">历史</button>'
-          : ''),
+        (editable ? '<button data-act="edit">编辑</button>' : '') +
+        (can('teach') ? '<button data-act="versions">历史</button>' : ''),
       async (a, x) => {
         if (a === 'edit') return editDoc(x)
         if (a === 'versions') {
@@ -336,37 +343,40 @@ async function knowledge(el) {
             b,
             r.versions.filter((v) => v.target === x.id),
             { stamp: '时间', actor: '操作员' },
-            () => '<button data-act="restore">载入</button>',
-            (k, v) => editDoc(JSON.parse(v.snapshot)),
+            () => `<button data-act="restore">${editable ? '载入' : '查看版本'}</button>`,
+            (k, v) => (editable ? editDoc : readDoc)(JSON.parse(v.snapshot)),
           )
         }
-        let b = modal(
-          x.title,
-          '<div class="prose">' + (await api('/knowledge/preview', { body: x.body })).html + '</div>',
-        )
-        await asset(b, x.attachment, '查看附件')
+        await readDoc(x)
       },
     )
   filter.oninput()
 }
 async function reports(el) {
   let data = await api('/reports')
-  const defaultEnd = user.cloudScene && can('analytics') ? (await api('/analytics')).end : today()
+  const defaultEnd =
+    !user.readOnly && user.cloudScene && can('analytics') ? (await api('/analytics')).end : today()
   el.innerHTML = `<section class="panel stack"><form class="toolbar"><label>截止日期<input type="date" required value="${defaultEnd}"></label><select><option>日报</option><option>周报</option></select><button class="primary">生成报告</button></form><small>按截止日期保存日报或周报，方便交接和回顾变化。管理员可以在系统设置的「品牌与招募」中开启定时生成，生成后可先核对再发布。</small><div></div></section>`
-  el.querySelector('form').onsubmit = async (e) => {
-    e.preventDefault()
-    await api('/reports', {
-      end: el.querySelector('input').value,
-      kind: el.querySelector('select').value,
-    })
-    refresh()
-  }
+  if (user.readOnly) {
+    el.querySelector('form').remove()
+    el.querySelector('small').textContent = '只读模式 · 可预览已生成的日报、周报和数据来源。'
+  } else
+    el.querySelector('form').onsubmit = async (e) => {
+      e.preventDefault()
+      await api('/reports', {
+        end: el.querySelector('input').value,
+        kind: el.querySelector('select').value,
+      })
+      refresh()
+    }
   table(
     el.querySelector('section>div'),
     data,
     { title: '名称', start: '开始', end: '截止', stamp: '生成时间' },
     () =>
-      '<button data-act="preview">预览</button><button data-act="edit">编辑</button><button data-act="source">来源</button>',
+      '<button data-act="preview">预览</button>' +
+      (user.readOnly ? '' : '<button data-act="edit">编辑</button>') +
+      '<button data-act="source">来源</button>',
     async (a, r) => {
       let post = (d) => api('/reports/' + r.id, d)
       if (a === 'source')
@@ -377,7 +387,7 @@ async function reports(el) {
       if (a === 'edit') return form(r.title, { body: ['正文', 'textarea'] }, post, r)
       let b = modal(
         r.title,
-        `<div class="stack"><div class="toolbar"><button>Markdown</button><button>HTML</button><button>分析建议</button>${can('settings') ? '<button>发布飞书</button>' : ''}</div><div class="prose">${markdown(r.body)}</div></div>`,
+        `<div class="stack"><div class="toolbar"><button>Markdown</button><button>HTML</button>${user.readOnly ? '' : '<button>分析建议</button>'}${can('settings') && !user.readOnly ? '<button>发布飞书</button>' : ''}</div><div class="prose">${markdown(r.body)}</div></div>`,
       )
       let [md, html, ai, pub] = b.querySelectorAll('button')
       md.onclick = () => download(r.title + '.md', new Blob([r.body]))
@@ -389,7 +399,8 @@ async function reports(el) {
               markdown(r.body),
           ]),
         )
-      ai.onclick = async () => modal('推断与建议 · 待确认', esc((await post({ explain: true })).text))
+      if (ai)
+        ai.onclick = async () => modal('推断与建议 · 待确认', esc((await post({ explain: true })).text))
       if (pub)
         pub.onclick = async () => {
           if (confirm('已配置真实飞书时将写入团队文档。确认发布或追加？')) {

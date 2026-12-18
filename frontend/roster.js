@@ -1,5 +1,6 @@
 import { api, esc, modal, toast, can, user } from './ui.js'
 import { roles } from './accounts.js'
+import { slotCard } from './timetable.js'
 
 const groups = {
   active: '在岗采集员',
@@ -83,6 +84,11 @@ function noteEditor(box, p) {
     save.disabled = true
   }
   display()
+  if (!can('manage')) {
+    edit.readOnly = true
+    save.remove()
+    return
+  }
   edit.oninput = () => {
     save.disabled = edit.value === p.note.body
     status.textContent = save.disabled
@@ -159,14 +165,7 @@ export function dossier(p, r, legacy, selectedDay) {
   const select = (i) => {
     const d = p.daily[i]
     buttons.forEach((b, j) => b.setAttribute('aria-pressed', i === j))
-    const schedule = (p.plan[d.day] || [])
-      .map((s) =>
-        [s.shift, s.action, s.period || (s.minutes && s.minutes + ' 分钟')]
-          .filter(Boolean)
-          .map(esc)
-          .join(' · '),
-      )
-      .join('，')
+    const schedule = (p.plan[d.day] || []).map(slotCard).join('')
     box.querySelector('[data-readout]').innerHTML =
       `<div class="toolbar"><b>${d.day}</b>${schedule}${d.attendanceNote ? `<span>${esc(d.attendanceNote)}</span>` : ''}</div>
     <div class="roster-stats">${stat('到场时长', duration(d.attendanceMinutes))}${stat('录制时长', recorded(d.uploaded))}${stat('严格通过', recorded(d.strict))}${stat('录制效率', percent(d.efficiency))}</div>
@@ -225,7 +224,7 @@ export async function roster(el, query = '', group = 'active', search = '', acco
       b.setAttribute('aria-pressed', b.dataset.group === group)
     })
     el.querySelector('[data-info]').textContent =
-      `共 ${people.length} 人 · 按姓名排序 · 点姓名查看到勤、效率和特殊备注${can('pay') ? '及薪资试算' : ''}`
+      `共 ${people.length} 人 · 按姓名排序 · 点姓名查看到勤、效率${can('people') ? '和特殊备注' : ''}${can('pay') ? '及薪资试算' : ''}`
     list.innerHTML = people.length
       ? people
           .map(

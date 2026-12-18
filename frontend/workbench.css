@@ -66,124 +66,6 @@
   cursor: pointer;
   color: var(--accent);
 }
-.wb-device-total,
-.wb-worker {
-  display: grid;
-  grid-template-columns: 1.6fr repeat(3, 1fr);
-  gap: 10px;
-  padding: 14px 10px;
-  align-items: center;
-  border-top: 1px solid var(--line);
-  color: inherit;
-}
-.wb-device-total {
-  background: var(--light);
-  border-radius: 10px 10px 0 0;
-}
-dialog.machine-details {
-  width: min(850px, 95vw);
-}
-.device-sheet {
-  overflow: auto;
-  max-height: 520px;
-  max-width: 100%;
-  min-width: 0;
-}
-.device-matrix {
-  border-collapse: separate;
-  border-spacing: 0;
-  font-size: 14px;
-  text-align: center;
-}
-.device-matrix th,
-.device-matrix td {
-  padding: 8px 10px;
-  cursor: default;
-}
-.device-matrix thead th {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  font-size: 13px;
-}
-.device-matrix tr > :first-child {
-  position: sticky;
-  left: 0;
-  z-index: 1;
-  background: var(--surface);
-  font-weight: 600;
-  text-align: left;
-}
-.device-matrix thead tr > :first-child {
-  z-index: 3;
-}
-.device-matrix tr > :last-child {
-  text-align: right;
-}
-.device-matrix button {
-  display: block;
-  font: inherit;
-  color: inherit;
-  background: transparent;
-  padding: 0;
-  margin: 0;
-  border: 0;
-  width: 100%;
-}
-.device-matrix [data-open-day] {
-  text-align: left;
-  color: var(--accent);
-}
-.device-matrix .device-value,
-.device-matrix .blank {
-  padding: 0;
-  background: #edf4f6;
-  color: #183945;
-  font-weight: 600;
-  border: 1.5px solid var(--surface);
-}
-.device-matrix .device-value button {
-  padding: 8px 10px;
-}
-.device-matrix button:hover,
-.device-matrix button:focus-visible {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  outline-offset: -2px;
-}
-.device-legend i {
-  display: inline-block;
-  width: 12px;
-  height: 12px;
-  background: #edf4f6;
-  vertical-align: middle;
-  border-radius: 3px;
-  margin-right: 6px;
-}
-.device-matrix .blank {
-  background: var(--bg);
-  color: var(--muted);
-}
-.device-matrix .near,
-.device-legend .near {
-  background: #cde8de;
-  color: #186956;
-}
-.device-matrix .hit,
-.device-legend .hit {
-  background: #08766b;
-  color: white;
-}
-.device-matrix tbody tr:hover .device-value {
-  filter: brightness(0.95);
-}
-.wb-worker {
-  font-size: 13px;
-  background: var(--bg);
-}
-.wb-worker a {
-  font-weight: 600;
-}
 .wb-shares {
   display: grid;
   gap: 12px;
@@ -224,20 +106,6 @@ dialog.machine-details {
   .wb-share b {
     grid-area: 1/2;
   }
-  .wb-device-total,
-  .wb-worker {
-    grid-template-columns: repeat(3, 1fr);
-    gap: 6px;
-    font-size: 12px;
-  }
-  .wb-device-total > b:first-child,
-  .wb-worker div {
-    grid-column: 1/-1;
-    font-size: 14px;
-  }
-  .wb-day span b {
-    display: block;
-  }
   .wb select {
     max-width: 100%;
   }
@@ -277,4 +145,75 @@ dialog .wb header {
   position: static;
   border: none;
   padding: 0;
+}
+.life-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(248px, 100%), 1fr));
+  gap: 12px;
+}
+.life-unit {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 16px;
+  overflow-wrap: anywhere;
+}
+.life-unit strong {
+  color: var(--accent);
+  font-size: 23px;
+}
+.life-unit button {
+  margin-top: auto;
+}
+.life-note {
+  color: var(--text);
+  background: var(--light);
+  border-left: 3px solid var(--gold);
+  padding: 7px 10px;
+}
+.life-record {
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.life-record summary {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 12px minmax(144px, 1fr) 1fr 1.25fr 1fr;
+  gap: 10px;
+  padding: 14px 0;
+}
+.life-record summary::before {
+  content: '›';
+  font-size: 20px;
+}
+.life-record[open] summary::before {
+  transform: rotate(90deg);
+}
+.life-record .stack {
+  gap: 7px;
+  padding: 0 0 14px 22px;
+}
+.life-editor label[hidden] {
+  display: none;
+}
+@media (max-width: 760px) {
+  .life-record summary {
+    grid-template-columns: 10px 1fr 1fr;
+    gap: 6px;
+  }
+  .life-record summary::before {
+    grid-row: span 2;
+  }
+  .life-record .stack {
+    padding-left: 16px;
+  }
+  .life-head select,
+  .life-head input {
+    width: 100%;
+  }
+  .life-editor input[type='date'] {
+    width: 100%;
+  }
 }

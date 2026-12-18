@@ -29,13 +29,14 @@ export const icon = (k) =>
   `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="${paths[k] || paths.task}"/></svg>`
 const brand = () =>
   `<div class="brand">${user.brand?.logo?.startsWith('https://') ? `<img src="${esc(user.brand.logo)}">` : `<svg viewBox="0 0 40 40"><rect width="40" height="40" fill="#0ca58e" rx="11"/><path stroke="white" stroke-width="3" stroke-linecap="round" d="M9 18v5m6-11v16m6-21v26m6-21v16m6-10v5"/></svg>`}<div>${esc(user.brand?.name || 'DCMS')}<small>触觉采集运营平台</small></div></div>`
+const portal = async (page, el) => (await import('./portal.js')).render(page, el)
 const pages = {
   overview: ['运营总览', 'home', insights, 'analytics'],
   production: ['今日生产', 'pulse', ops, 'ops'],
-  schedules: ['排班中心', 'calendar', plan, 'plan'],
+  schedules: ['排班中心', 'calendar', plan, 'plan_read'],
   tasks: ['任务管理', 'task', ops, 'ops'],
-  users: ['人员管理', 'people', people, 'people'],
-  training: ['招募与培训', 'book', people, 'teach'],
+  users: ['人员管理', 'people', people, 'roster'],
+  training: ['内部培训', 'book', people, 'teach'],
   referrals: ['带教与推荐', 'people', people],
   devices: ['设备管理', 'screen', ops, 'assets'],
   assets: ['资产履历', 'box', ops, 'assets'],
@@ -52,9 +53,13 @@ const pages = {
   home: ['首页', 'home', people],
   availability: ['排班', 'calendar', plan],
   learn: ['学习', 'book', people],
+  duty: ['领班工作台', 'home', portal, 'roster'],
+  instructions: ['任务清单', 'task', portal],
+  records: ['我的录制', 'bars', portal],
+  recruit: ['报名设置', 'book', people, 'settings'],
   mine: ['我的', 'people', people],
   simulator: ['工资试算', 'pay', pay],
-  apply: ['报名', 'people', people],
+  apply: ['项目报名', 'people', people],
   accounts: ['账号管理', 'settings', people, 'people'],
   localTasks: ['本地任务配置', 'task', (_, el) => ops('tasks', el), 'ops'],
   localDevices: ['本地主机配置', 'screen', (_, el) => ops('devices', el), 'assets'],
@@ -73,9 +78,19 @@ let demo = false,
 function mode() {
   document.documentElement.classList.toggle('dark', localStorage.mode === 'dark')
 }
+function toggleMenu(open) {
+  const rail = app.querySelector('.rail')
+  if (!rail) return
+  rail.classList.toggle('open', open)
+  app.querySelector('#menu').setAttribute('aria-expanded', String(open))
+  app.querySelector('.work').inert = open
+}
+window
+  .matchMedia('(max-width: 900px), (pointer: coarse) and (max-width: 1024px)')
+  .addEventListener('change', () => toggleMenu(false))
 mode()
 function login() {
-  app.innerHTML = `<div class="sign"><div class="panel stack">${brand()}<h1>登录工作台</h1><small>使用 DCMS 本地账号登录，系统会按身份显示可用功能。</small><form class="stack"><label>账号<input required name="username" autocomplete="username" placeholder="输入本地账号"></label><label>密码<input required type="password" name="password" autocomplete="current-password" placeholder="输入密码"></label><button class="primary">登录</button></form><header><a class="btn" href="#apply">新采集员注册</a><a href="#simulator">薪资模拟器</a></header><small>已有排班或担任管理岗位？请向管理员领取账号，无需重复注册。</small>${demo ? '<div class="panel muted">仅供演示 · 全部为虚构数据<br>管理员 admin　学生 s01　密码 Demo12345</div>' : user.cloudWorkspace ? '<small>本机云端工作库 · 初次设置 admin 密码可双击项目目录里的 set-local-password.cmd。此处使用本机密码。</small>' : ''}</div></div>`
+  app.innerHTML = `<div class="sign"><div class="panel stack">${brand()}<h1>登录工作台</h1><small>使用 DCMS 账号登录，系统会按身份显示可用功能。</small><form class="stack"><label>账号<input required name="username" autocomplete="username" placeholder="输入 DCMS 账号"></label><label>密码<input required type="password" name="password" autocomplete="current-password" placeholder="输入密码"></label><button class="primary">登录</button></form><header><a class="btn" href="#apply">了解项目与报名</a><a href="#simulator">薪资模拟器</a></header><small>新人先了解项目、观看培训并完成小测，联系领班确认后由管理员开通账号。</small>${demo ? '<div class="panel muted">仅供演示 · 全部为虚构数据<br>管理员 admin　采集员 s01　密码 Demo12345</div>' : user.cloudWorkspace ? '<small>请使用管理员开通的 DCMS 账号。XData 账号仅用于登录云平台。</small>' : ''}</div></div>`
   app.querySelector('form').onsubmit = async (e) => {
     e.preventDefault()
     let btn = e.submitter
@@ -83,7 +98,7 @@ function login() {
     try {
       let r = await api('/auth/login', Object.fromEntries(new FormData(e.target)))
       localStorage.token = r.token
-      if (['#start', '#xdata'].includes(location.hash.split('?')[0])) refresh()
+      if (['#start', '#xdata', '#recruit', '#accounts', '#schedules'].includes(location.hash.split('?')[0])) refresh()
       else location.hash = 'start'
     } finally {
       btn.disabled = false
@@ -93,18 +108,17 @@ function login() {
 function nav(list, p) {
   return list
     .flatMap((k) => {
-      if (k === 'schedules' && user.fieldSite) return [k, 'schedules?history']
-      if (k === 'users' && user.cloudScene) return [k, 'accounts']
+      if (k === 'users' && user.cloudScene && can('people')) return [k, 'accounts']
+      if (k === 'training') return ['recruit', k]
       return [k]
     })
     .map(
       (k) =>
-        `<a href="#${k}" class="${p === k ? 'active' : ''}">${icon(k === 'schedules?history' ? 'report' : pages[k][1])}${pageName(k)}</a>`,
+        `<a href="#${k}" class="${p === k ? 'active' : ''}">${icon(pages[k][1])}${pageName(k)}</a>`,
     )
     .join('')
 }
 function pageName(k) {
-  if (k === 'schedules?history') return '历史排班'
   if (k === 'payroll' && !can('pay')) return '我的工资'
   return pages[k][0]
 }
@@ -134,19 +148,55 @@ async function draw() {
       )
     if (!pages[p] || p === 'login') p = staff ? available[0] : 'home'
     if (pages[p][3] && !can(pages[p][3])) p = 'mine'
-    if (p === 'payroll' && user.fieldSite && !can('pay') && can('analytics') && can('xdata'))
-      p = 'analytics'
+    if (user.role === 'lead' && user.fieldSite) {
+      available = available.filter((k) => !['production', 'referrals'].includes(k))
+      if (!location.hash || ['start', 'login', 'home', 'production'].includes(location.hash.slice(1)))
+        p = 'duty'
+      if (['payroll', 'availability', 'referrals', 'localTasks'].includes(p)) p = 'duty'
+    }
+    if (
+      user.fieldSite &&
+      user.role === 'student' &&
+      logged &&
+      ![
+        'home',
+        'availability',
+        'mine',
+        'payroll',
+        'instructions',
+        'records',
+        'notifications',
+        'feedback',
+        'knowledge',
+        'simulator',
+        'apply',
+      ].includes(p)
+    )
+      p = 'home'
+    if (p === 'payroll' && !can('pay') && user.role !== 'student') p = 'mine'
     const fieldPlan = p === 'schedules' && user.fieldSite
-    const active = fieldPlan && location.hash === '#schedules?history' ? 'schedules?history' : p
+    const active = p
     const title =
-      fieldPlan && location.hash === '#schedules?devices' ? '设备排班与自动排班' : pageName(active)
+      fieldPlan && location.hash === '#schedules?devices' ? '按日查看现场班次' : pageName(active)
     const railKey = 'rail-scroll-' + user.site_id + '-' + user.id
-    const navigation = JSON.stringify([railKey, available, user.brand, user.fieldSite, user.cloudScene])
+    const identity = [user.name, roles[user.role]]
+      .filter((value, i, all) => value && all.indexOf(value) === i)
+      .join(' · ')
+    const navigation = JSON.stringify([
+      railKey,
+      available,
+      user.brand,
+      user.fieldSite,
+      user.cloudScene,
+      identity,
+    ])
     const current = app.querySelector('.rail')
     const reuse = staff && current?.navigationKey === navigation
     const side =
       staff && !reuse
-        ? `<nav class="rail">${brand()}${[
+        ? `<nav id="navigation" class="rail" aria-label="管理菜单">
+          <div class="mobile rail-user"><a href="#mine" class="${active === 'mine' ? 'active' : ''}">${icon('people')}<span>${esc(identity)}<small>我的资料与密码</small></span></a>
+          <button aria-label="关闭菜单" data-dismiss-menu>×</button></div>${brand()}${[
             ['现场运营', 0, 4],
             ['人员与资源', 4, 10],
             ['核算与协作', 10, 19],
@@ -155,16 +205,27 @@ async function draw() {
               let keys = Object.keys(pages)
                 .slice(a, b)
                 .filter((k) => available.includes(k))
+              if (a === 0 && user.role === 'lead' && user.fieldSite) keys.unshift('duty')
               return keys.length ? ' <b>' + name + '</b>' + nav(keys, active) : ''
             })
-            .join('')}<div class="foot">Asia / Shanghai · UTC+8</div></nav>`
+            .join(
+              '',
+            )}<div class="foot">Asia / Shanghai · UTC+8</div></nav><button type="button" class="rail-shade" aria-label="收起管理菜单" tabindex="-1" data-dismiss-menu></button>`
         : ''
-    const identity = [user.name, roles[user.role]]
-      .filter((value, i, all) => value && all.indexOf(value) === i)
-      .join(' · ')
-    const content = `<div class="${staff ? 'work' : 'student'}"><div class="topbar">${staff ? `<button class="mobile" id="menu">${icon('menu')}</button>` : ''}<strong>${esc(user.site?.name || 'DCMS')}</strong>${demo ? '<span class="badge">演示</span>' : user.cloudScene ? '<span class="badge">XData · 预发布</span>' : ''}<div class="grow"></div><button title="切换明暗" id="mode">${icon('moon')}</button>${logged ? `<a href="#notifications">${icon('mail')} ${user.unread || ''}</a><a class="desktop" href="#mine">${esc(identity)}</a><button id="out" aria-label="退出登录">${icon('logout')}</button>` : '<a href="#login">登录</a>'}</div>
- <main><header class="heading"><h1>${esc(title)}</h1><span class="muted">${today()}</span></header><div id="page"><div class="loading">正在读取…</div></div></main>
- ${!staff && logged ? `<nav class="bottom">${nav(['home', 'availability', 'learn', 'mine'], p)}</nav>` : ''}</div>`
+    const badge = user.readOnly
+      ? '全站只读'
+      : user.role === 'lead'
+        ? can('plan')
+          ? '可排班'
+          : '排班只读'
+        : ''
+    const tabs =
+      user.fieldSite && user.role === 'student'
+        ? ['home', 'availability', 'payroll', 'mine']
+        : ['home', 'availability', 'learn', 'mine']
+    const content = `<div class="${staff ? 'work' : 'student'}"><div class="topbar">${staff ? `<button class="mobile" id="menu" aria-label="管理菜单" aria-expanded="false" aria-controls="navigation">${icon('menu')}</button>` : ''}<div class="site-label"><strong>${esc(user.site?.name || 'DCMS')}</strong>${demo ? '<span class="badge">演示</span>' : user.cloudScene ? '<span class="badge">XData · 预发布</span>' : ''}</div><div class="grow"></div><button title="切换明暗" aria-label="切换明暗" id="mode">${icon('moon')}</button>${logged ? `<a href="#notifications" aria-label="消息中心，${Number(user.unread) || 0} 条未读">${icon('mail')} ${user.unread || ''}</a><a class="desktop" href="#mine">${esc(identity)}</a><button id="out" aria-label="退出登录">${icon('logout')}</button>` : '<a href="#login">登录</a>'}</div>
+ <main><header class="heading"><h1>${esc(title)}</h1>${badge ? `<span class="access-badge">${badge}</span>` : ''}<span class="muted">${today()}</span></header><div id="page"><div class="loading">正在读取…</div></div></main>
+ ${!staff && logged ? `<nav class="bottom">${nav(tabs, p)}</nav>` : ''}</div>`
     if (reuse) {
       // Leave the scroll container and its children mounted during every page refresh.
       app.querySelector('.work').outerHTML = content
@@ -187,7 +248,8 @@ async function draw() {
         rail.scrollTop = Number(sessionStorage.getItem(railKey)) || 0
         rail.addEventListener('scroll', saveRail, { passive: true })
       }
-      app.querySelector('#menu').onclick = () => rail.classList.toggle('open')
+      toggleMenu(false)
+      app.querySelector('#menu').onclick = () => toggleMenu(!rail.classList.contains('open'))
     }
     if (logged)
       app.querySelector('#out').onclick = async () => {
@@ -197,7 +259,8 @@ async function draw() {
       }
     let el = document.querySelector('#page')
     el.innerHTML = ''
-    if (user.cloudScene && ['devices', 'tasks'].includes(p)) {
+    if (user.role === 'student' && user.fieldSite && ['home', 'mine'].includes(p)) await portal(p, el)
+    else if (user.cloudScene && ['devices', 'tasks'].includes(p)) {
       const work = await import('./workbench.js')
       await work[p](el)
     } else if (
@@ -238,8 +301,13 @@ async function draw() {
   }
 }
 document.addEventListener('click', (e) => {
-  if (e.target.closest('.rail a') || !e.target.closest('.rail,#menu'))
-    document.querySelector('.rail')?.classList.remove('open')
+  if (e.target.closest('.rail a,[data-dismiss-menu]')) toggleMenu(false)
+})
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && app.querySelector('.rail.open')) {
+    toggleMenu(false)
+    app.querySelector('#menu').focus()
+  }
 })
 window.addEventListener('hashchange', () => {
   window.scrollTo(0, 0)

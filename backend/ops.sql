@@ -39,6 +39,20 @@ CREATE TABLE IF NOT EXISTS inventory_checks(
  category TEXT NOT NULL, created_at TEXT NOT NULL, expected TEXT NOT NULL, scanned TEXT NOT NULL,
  closed_at TEXT, notes TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS materials(
+ id INTEGER PRIMARY KEY, site_id INTEGER NOT NULL REFERENCES sites,
+ name TEXT NOT NULL, spec TEXT NOT NULL, unit TEXT NOT NULL,
+ quantity INTEGER NOT NULL CHECK(quantity>=0), location TEXT NOT NULL,
+ keeper TEXT NOT NULL, notes TEXT NOT NULL, revision INTEGER NOT NULL, updated TEXT NOT NULL,
+ UNIQUE(site_id, name, spec, unit, location)
+);
+CREATE TABLE IF NOT EXISTS material_movements(
+ id INTEGER PRIMARY KEY, site_id INTEGER NOT NULL REFERENCES sites,
+ material_id INTEGER NOT NULL REFERENCES materials, actor INTEGER NOT NULL REFERENCES users,
+ created_at TEXT NOT NULL, action TEXT NOT NULL, reason TEXT NOT NULL,
+ change INTEGER NOT NULL, quantity INTEGER NOT NULL, snapshot TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS material_trace ON material_movements(site_id, material_id, id);
 CREATE TABLE IF NOT EXISTS tasks(
  id INTEGER PRIMARY KEY,site_id INTEGER NOT NULL REFERENCES sites,name TEXT NOT NULL,
  category TEXT NOT NULL DEFAULT '', description TEXT NOT NULL DEFAULT '',instructions TEXT NOT NULL DEFAULT '',

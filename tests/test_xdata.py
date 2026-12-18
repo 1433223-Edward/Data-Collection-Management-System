@@ -89,7 +89,7 @@ def test_sample(client, c):
     for kind in ("collectors", "contributions"):
         zipped = client.post(f"{ROOT}/{b}/export/{kind}?daily=true")
         assert len(zipfile.ZipFile(io.BytesIO(zipped.content)).namelist()) == 2
-    login(client, "manager")
+    login(client, "lead2")
     assert "targets" not in detail(client, b)
     assert client.post(f"{ROOT}/{b}/trial", json={}).status_code == 403
     login(client, "s01")

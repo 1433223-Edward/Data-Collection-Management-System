@@ -10,21 +10,31 @@ from urllib.parse import quote
 ROOT = Path(__file__).resolve().parent
 TZ = ZoneInfo("Asia/Shanghai")
 router = APIRouter()
-ALL = "pay plan ops assets people teach analytics reports settings xdata".split()
-ROLES = dict(
-    admin=ALL,
-    owner=ALL,
-    manager="plan ops assets people teach analytics reports xdata".split(),
-    lead=["ops", "plan"],
-    tech=["assets", "ops"],
-    finance=["pay", "xdata"],
-    trainer=[],
-    student=[],
-    trainee=[],
-    applicant=[],
-)
-ALL.append("events")
-ROLES["collector"] = ["events"]
+ALL = "pay plan plan_read ops assets roster people teach analytics reports settings xdata events manage".split()
+ROLES = {
+    "admin": [p for p in ALL if p not in ("manage", "plan")],
+    "lead": ["ops", "assets", "xdata", "roster", "plan_read"],
+    "student": [],
+}
+
+# Device ingestion is a separate technical account, never a selectable staff identity.
+SESSION_ROLES = {*ROLES, "collector"}
+READ_POSTS = {
+    "/api/v1/auth/logout",
+    "/api/v1/auth/password",
+    "/api/v1/analytics/filter",
+    "/api/v1/knowledge/preview",
+    "/api/v1/cloud/login",
+    "/api/v1/cloud/logout",
+}
+
+
+def root_id(c):
+    # The bootstrap account is always created first, before any site members.
+    row = c.db.execute(
+        "select min(id) from users where site_id=?", (c.site,)
+    ).fetchone()
+    return row[0] if row[0] is not None else 1
 
 
 def now():
@@ -74,11 +84,14 @@ def save(c, key, value):
 class Context:
     def __init__(self, db, uid=1, site=1, role="admin"):
         self.db, self.uid, self.site, self.role = db, uid, site, role
-        self.permissions = (
-            ALL
-            if role == "admin"
-            else setting(self, "roles", {}).get(role, ROLES[role])
-        )
+        self.permissions = list(ROLES.get(role, []))
+        if role == "admin" and uid is not None and (uid == 1 or uid == root_id(self)):
+            self.permissions = ALL.copy()
+        if role == "lead" and uid and setting(self, "schedule_lead_uid") == uid:
+            self.permissions.append("plan")
+        if role == "collector":
+            self.permissions = ["events"]
+        self.read_only = role == "admin" and "manage" not in self.permissions
 
     def can(self, permission):
         return permission in self.permissions
@@ -92,7 +105,7 @@ def require(c, *permissions):
 def notify(c, uid, text):
     c.db.execute(
         """insert into notifications(site_id,user_id,stamp,text)
-        select site_id,id,?,? from users where site_id=? and (id=? or (? is null and role in ('manager','admin','owner')))""",
+        select site_id,id,?,? from users where site_id=? and (id=? or (? is null and role='admin'))""",
         (now(), text, c.site, uid, uid),
     )
 
@@ -148,7 +161,7 @@ def ctx(
         "select u.* from sessions s join users u on u.id=s.user_id where s.token=? and expires>?",
         (token, time.time()),
     ).fetchone()
-    if not r or r["status"] == "退出":
+    if not r or r["status"] in ("退出", "暂停参与") or r["role"] not in SESSION_ROLES:
         fail("请重新登录", 401)
     if r["role"] == "collector" and request.url.path not in (
         "/api/v1/events",
@@ -159,6 +172,16 @@ def ctx(
         fail("采集账号仅允许上报事件", 403)
     c = Context(db, r["id"], r["site_id"], r["role"])
     c.token = token
+    if request.method not in ("GET", "HEAD", "OPTIONS"):
+        path = request.url.path
+        if c.read_only and path not in READ_POSTS:
+            fail("系统管理员只读，只有原始 admin 可以修改全站数据", 403)
+        if c.role == "lead" and path in (
+            "/api/v1/tasks",
+            "/api/v1/tasks/assign",
+            "/api/v1/events",
+        ):
+            fail("请使用现场排班分配设备和任务", 403)
     if request.method != "GET":
         audit(c, request.url.path)
     return c
@@ -187,7 +210,8 @@ def login(data: dict, request: Request, db=Depends(dbctx)):
     raw = data["password"]
     if (
         not r
-        or r["status"] == "退出"
+        or r["status"] in ("退出", "暂停参与")
+        or r["role"] not in SESSION_ROLES
         or not hmac.compare_digest(
             r["password"], password(raw, r["password"].split(":")[0])
         )
@@ -247,6 +271,7 @@ def me(c=Depends(ctx)):
             (c.uid,),
         ),
         permissions=c.permissions,
+        readOnly=c.read_only,
         demo=setting(c, "demo", False),
         cloudScene=setting(c, "cloud_scene"),
         fieldSite=setting(c, "field_roster", {}).get("site"),
@@ -271,9 +296,10 @@ def me(c=Depends(ctx)):
 def settings(c=Depends(ctx)):
     require(c, "settings")
     return dict(
-        roles={**ROLES, **setting(c, "roles", {})},
+        roles=ROLES,
+        scheduleLead=setting(c, "schedule_lead_uid"),
+        rootId=root_id(c),
         brand=setting(c, "brand", {}),
-        invite=setting(c, "invite", ""),
         rules=setting(c, "rules", {}),
         audit=rows(
             c,
@@ -285,22 +311,17 @@ def settings(c=Depends(ctx)):
 
 @router.post("/settings")
 def config(data: dict, c=Depends(ctx)):
-    require(c, "settings")
+    require(c, "manage")
     for k, v in data.items():
         if k == "roles":
-            if (
-                c.role != "admin"
-                or not set(v) <= set(ROLES)
-                or any(not set(a) <= set(ALL) for a in v.values())
-            ):
-                fail("角色配置无效", 403)
+            fail("人员权限固定，排班授权请在账号管理中单独指定", 403)
         elif k == "rules":
             for key, val in v.items():
                 if not 0 <= float(val) <= 100000 or (
                     key in ["pass", "ratio"] and float(val) > 100
                 ):
                     fail("参数超出范围")
-        elif k not in ("brand", "invite"):
+        elif k != "brand":
             fail("未知设置")
         save(c, k, v)
     return {"ok": True}

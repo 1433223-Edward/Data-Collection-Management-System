@@ -1,7 +1,7 @@
 import { api, user, can, esc, table, modal, toast, today, refresh, form } from './ui.js'
 
 const pairs = (labels) => Object.fromEntries(labels.split(' ').map((k) => [k, k]))
-const categories = pairs('触觉手套 相机 迷你主机 数据线 网络设备 物料套件 其他')
+const categories = pairs('触觉手套 EMF 相机 踏板 迷你主机 数据线 网络设备 物料套件 其他')
 const status = pairs('可用 使用中 备用 待检测 维修中 已返厂 遗失 报废 出库')
 const names = (rows) => Object.fromEntries(rows.map((r) => [r.id, r.name]))
 const btn = (key, label, cls = '') => `<button class="${cls}" data-act="${key}">${label}</button>`
@@ -35,7 +35,8 @@ async function devices(el) {
   const { items, maintenance } = await api('/devices'),
     dn = names(items)
   el.innerHTML =
-    panel('工位与主机', 'stations', btn('new', '登记主机', 'primary')) + panel('计划维护', 'service')
+    panel('工位与主机', 'stations', user.readOnly ? '' : btn('new', '登记主机', 'primary')) +
+    panel('计划维护', 'service')
   const edit = (r = {}) =>
     form(
       r.id ? '修改主机' : '登记主机',
@@ -75,12 +76,12 @@ async function devices(el) {
         reason: s.reason,
       },
     )
-  on(el, 'new', () => edit())
+  if (!user.readOnly) on(el, 'new', () => edit())
   table(
     el.querySelector('#stations'),
     items,
     { id: '编号', name: '主机', status: '状态', scenarios: ['场景', (r) => esc(r.scenarios || '不限')] },
-    () => btn('edit', '修改') + btn('service', '安排维护'),
+    user.readOnly ? null : () => btn('edit', '修改') + btn('service', '安排维护'),
     (k, r) => (k === 'edit' ? edit(r) : service({ device_id: r.id })),
   )
   table(
@@ -93,7 +94,7 @@ async function devices(el) {
       end: ['结束', (r) => hm(r.end)],
       reason: '维护原因',
     },
-    () => btn('edit', '修改'),
+    user.readOnly ? null : () => btn('edit', '修改'),
     (_, r) => service(r),
   )
 }
@@ -132,9 +133,100 @@ function scan(input, multi = false) {
   }
 }
 
+const checkedOut = (r) => ['出库', '报废'].includes(r.status)
+const onSite = (r) => !checkedOut(r) && !['已返厂', '遗失'].includes(r.status)
+const tally = (rows, test) => rows.filter(test).length
+const overview = (cards) =>
+  `<div class="ops-counts">${cards.map(([value, label, sub]) => `<div><small>${esc(label)}</small><b>${esc(value)}</b><small>${esc(sub)}</small></div>`).join('')}</div>`
+const properties = (fields) =>
+  `<dl class="ops-fields">${Object.entries(fields)
+    .map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${esc(value || '—')}</dd></div>`)
+    .join('')}</dl>`
+const filterbar = (prompt, filters) =>
+  `<div class="ops-filter"><input type="search" aria-label="${prompt}" placeholder="${prompt}">${filters
+    .map(
+      ([name, label, items]) =>
+        `<select name="${name}" aria-label="${label}">${Object.entries(items)
+          .map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`)
+          .join('')}</select>`,
+    )
+    .join('')}</div>`
+function filterList(el, render) {
+  const filters = el.querySelector('.ops-filter')
+  const update = () => {
+    const query = filters.querySelector('input').value.trim().toLowerCase()
+    const match = (...values) => !query || values.join(' ').toLowerCase().includes(query)
+    render(
+      match,
+      Object.fromEntries(Array.from(filters.querySelectorAll('select'), (s) => [s.name, s.value])),
+    )
+  }
+  filters.oninput = update
+  update()
+}
+
+// Keep the same rows, paging, actions and export in both table and phone layouts.
+function stockTable(target, rows, columns, ...actions) {
+  if (!rows.length) {
+    target.innerHTML = '<p class="ops-empty">暂无记录</p>'
+    return
+  }
+  target.classList.add('ops-list')
+  const cells = {}
+  for (const [key, column] of Object.entries(columns)) {
+    const [label, render] = Array.isArray(column) ? column : [column, (r) => esc(r[key] ?? '')]
+    cells[key] = [label, (r) => `<span class="ops-caption">${esc(label)}</span>${render(r) || '—'}`]
+  }
+  table(target, rows, cells, ...actions)
+}
+
+async function assetDetails(r, dn = {}) {
+  const { qr, movements } = await api('/assets/' + r.id)
+  const m = modal(
+    r.serial + ' · ' + r.name,
+    `<div class="stack"><header><img width="108" height="108" src="data:image/png;base64,${qr}" alt="资产二维码"><a download="${esc(r.serial)}.png" href="data:image/png;base64,${qr}">下载标签</a></header>${properties(
+      {
+        状态: r.status,
+        位置: r.location,
+        保管人: r.keeper,
+        批次: r.batch,
+        入库日期: r.received,
+        绑定主机: dn[r.device_id],
+        累计录制: r.life && r.life !== '—' ? r.life + ' h' : '',
+        手工累计: r.hours != null ? r.hours + ' h' : '',
+        故障次数: r.faults != null ? String(r.faults) : '',
+        备注: r.notes,
+      },
+    )}<h3>履历记录</h3><div id="movements"></div></div>`,
+  )
+  stockTable(
+    m.querySelector('#movements'),
+    movements.map((x) => ({ ...x, host: dn[x.device_id], operator: x.operator || x.actor })),
+    {
+      created_at: '时间',
+      action: '变更',
+      status: '状态',
+      location: '位置',
+      host: '主机',
+      keeper: '保管人',
+      operator: '操作人',
+      reason: '说明',
+      change: '库存增减',
+    },
+  )
+}
+
 async function assets(el) {
   const { items, devices, history } = await api('/assets'),
     dn = names(devices)
+  let totals
+  if (user.cloudScene && items.length) {
+    try {
+      totals = new Map(Object.entries((await api('/work/life')).totals))
+    } catch {
+      toast('录制寿命暂时无法读取，仍可查看资产台账')
+    }
+  }
   const serial = Object.fromEntries(items.map((r) => [r.id, r.serial]))
   const position = {
     status: ['状态', status],
@@ -151,7 +243,7 @@ async function assets(el) {
         name: '名称',
         category: ['类型', categories],
         batch: '批次?',
-        side: ['左右手?', { '': '非手套', 左: '左手', 右: '右手' }],
+        side: ['左右手?', { '': '请选择侧别', 左: '左手', 右: '右手' }],
         ...position,
         received: ['入库日期', 'date'],
         hours: ['累计使用小时', 'number'],
@@ -159,8 +251,16 @@ async function assets(el) {
         notes: '备注?',
       },
       (d) => send('/assets', d),
-      { received: today(), hours: 0, faults: 0, device_id: '', category: '物料套件' },
+      { received: today(), hours: 0, faults: 0, device_id: '', category: '触觉手套' },
     )
+    const { category, side } = m.querySelector('form').elements
+    category.onchange = () => {
+      const glove = category.value === '触觉手套'
+      side.closest('label').hidden = !glove
+      side.required = glove
+      if (!glove) side.value = ''
+    }
+    category.onchange()
     scan(m.querySelector('[name=serial]'))
   }
   function replacement(r = {}) {
@@ -178,66 +278,136 @@ async function assets(el) {
     )
     for (const key of ['old', 'new']) scan(m.querySelector('[name=' + key + ']'))
   }
+  const stock = items.filter((r) => !checkedOut(r))
+  const present = stock.filter(onSite)
+  const perType = Object.keys(categories).map((k) => [k, tally(present, (r) => r.category === k)])
+  const concern = (r) => ['维修中', '待检测', '已返厂', '遗失'].includes(r.status)
+  const summary = overview([
+    [present.length, '现场实物', '按登记状态统计'],
+    [stock.length, '在账资产', '含返厂、遗失，排除出库和报废'],
+    [
+      tally(present, (r) => r.status === '使用中'),
+      '使用中',
+      '可用及备用 ' + tally(present, (r) => ['可用', '备用'].includes(r.status)) + ' 件',
+    ],
+    [tally(stock, concern), '需跟进', '待检测、维修、返厂或遗失'],
+  ])
   el.innerHTML =
-    panel('资产台账', 'ledger', btn('replace', '更换手套') + btn('new', '新增资产', 'primary')) +
-    panel('更换流水', 'gloves')
-  on(el, 'new', register)
-  on(el, 'replace', () => replacement())
-  table(
-    el.querySelector('#ledger'),
-    items.map((r) => ({ ...r, host: dn[r.device_id] })),
-    {
-      serial: '编号',
-      name: '资产',
-      status: '状态',
-      category: '类型',
-      side: '侧别',
-      host: '配对主机',
-      location: '位置',
-      keeper: '保管人',
-      hours: '累计小时',
-      faults: '故障次数',
-      received: '入库日期',
-      batch: '批次',
-      notes: '备注',
-    },
-    (r) =>
-      btn('history', '追溯') +
-      (r.status === '报废' ? '' : btn('move', '流转')) +
-      (r.side && r.device_id ? btn('replace', '更换') : ''),
-    async (k, r) => {
-      if (k === 'move')
-        return form(
-          '流转 · ' + r.serial,
-          { ...position, hours_added: ['本次补记使用小时', 'number'], reason: '原因 / 维修或交接说明' },
-          (d) => send('/assets/move', { ...d, id: r.id }),
-          { ...r, device_id: r.device_id || '', hours_added: 0 },
-        )
-      if (k === 'replace') return replacement(r)
-      const { qr, movements } = await api('/assets/' + r.id)
-      const m = modal(
-        r.serial + ' · ' + r.name,
-        `<header><img width="128" height="128" src="data:image/png;base64,${qr}" alt="资产二维码"><a download="${esc(r.serial)}.png" href="data:image/png;base64,${qr}">下载标签</a></header><div id="movements"></div>`,
-      )
-      table(
-        m.querySelector('#movements'),
-        movements.map((x) => ({ ...x, host: dn[x.device_id] })),
+    `<section class="panel stack">
+    ${heading('现场总资产', user.readOnly ? '' : btn('replace', '更换手套') + btn('new', '新增资产', 'primary'))}
+    ${summary}
+    <div class="ops-breakdown">${perType.map(([k, n]) => `<span>${esc(k)} <b>${n}</b></span>`).join('')}</div>
+    <small>按实物编号逐件登记。云端采集端和按数量盘点的物料不直接计入资产件数。${user.cloudScene ? '<a href="#devices?life">查看更换与寿命 →</a>' : ''}</small>
+    ${!devices.length && !user.readOnly
+      ? user.cloudScene
+        ? '<small>使用中资产需绑定主机，请先在 <a href="#devices">设备管理</a> 选择设备号，创建并保存设备组合。</small>'
+        : '<small>使用中资产需绑定主机，请先在 <a href="#localDevices">本地主机配置</a> 登记对应主机。</small>'
+      : ''}
+    </section>
+    <section class="panel stack">${heading('资产清单')}
+    ${filterbar('搜索名称、编号、位置或保管人', [
+      ['category', '资产类型', { '': '全部类型', ...categories }],
+      [
+        'scope',
+        '资产范围',
         {
-          created_at: '时间',
-          action: '变更',
-          status: '状态',
-          location: '位置',
-          host: '主机',
-          keeper: '保管人',
-          actor: '操作人 ID',
-          reason: '说明',
-          change: '库存增减',
+          stock: '全部在账',
+          present: '现场实物',
+          attention: '需跟进',
+          archive: '出库或报废',
+          all: '全部记录',
         },
+      ],
+      ['state', '资产状态', { '': '全部状态', ...status }],
+    ])}
+    <div id="ledger"></div></section>` + panel('手套更换记录', 'gloves')
+  if (!user.readOnly) {
+    on(el, 'new', register)
+    on(el, 'replace', () => replacement())
+  }
+  const rows = items.map((r) => {
+    const t = totals?.get(r.serial)
+    return {
+      ...r,
+      host: dn[r.device_id],
+      life: t
+        ? t.total == null
+          ? '待同步'
+          : (t.total / 3600000).toFixed(2) + (t.pending ? ' · 待核' : '')
+        : '—',
+    }
+  })
+  function action(k, r) {
+    if (k === 'edit')
+      return form(
+        '更新资料 · ' + r.serial,
+        {
+          name: '资产名称',
+          batch: '批次?',
+          received: ['入库日期', 'date'],
+          notes: ['备注?', 'textarea'],
+          reason: '更新原因',
+        },
+        (d) => api('/assets/update', { ...d, id: r.id }),
+        r,
       )
-    },
-  )
-  const manage = ['admin', 'owner', 'manager'].includes(user.role)
-  table(
+    if (k === 'move')
+      return form(
+        '流转 · ' + r.serial,
+        { ...position, hours_added: ['本次补记使用小时', 'number'], reason: '原因 / 维修或交接说明' },
+        (d) => send('/assets/move', { ...d, id: r.id }),
+        { ...r, device_id: r.device_id || '', hours_added: 0 },
+      )
+    if (k === 'replace') return replacement(r)
+    return assetDetails(r, dn)
+  }
+  filterList(el, (match, { scope, state, category }) => {
+    const filtered = rows.filter((r) => {
+      if ((category && r.category !== category) || (state && r.status !== state)) return false
+      if (
+        (scope === 'stock' && checkedOut(r)) ||
+        (scope === 'present' && !onSite(r)) ||
+        (scope === 'archive' && !checkedOut(r)) ||
+        (scope === 'attention' && !concern(r))
+      )
+        return false
+      return match(r.name, r.serial, r.host, r.location, r.keeper, r.batch)
+    })
+    const target = el.querySelector('#ledger')
+    if (!filtered.length) {
+      target.innerHTML = items.length
+        ? '<p class="ops-empty">当前筛选范围内没有资产。</p>'
+        : '<p class="ops-empty">尚未登记资产。按实物编号登记后，即可查看分类数量、位置和变更历史。</p>'
+      return
+    }
+    stockTable(
+      target,
+      filtered,
+      {
+        name: '资产名称',
+        serial: '资产编号',
+        category: '类型',
+        status: '状态',
+        location: '位置',
+        keeper: '保管人',
+        host: '绑定主机',
+        ...(user.cloudScene ? { life: '累计录制 h' } : {}),
+      },
+      (r) =>
+        btn('history', '详情') +
+        (user.readOnly
+          ? ''
+          : btn('edit', '修改') +
+            (r.status === '报废' ? '' : btn('move', '流转')) +
+            (r.side && r.device_id ? btn('replace', '更换') : '')) +
+        (user.cloudScene
+          ? `<a href="#devices?life&serial=${encodeURIComponent(r.serial)}" class="btn">寿命</a>`
+          : ''),
+      action,
+    )
+  })
+  const manage = can('manage')
+  stockTable(
     el.querySelector('#gloves'),
     history
       .slice()
@@ -264,27 +434,146 @@ async function assets(el) {
 }
 
 async function inventory(el) {
-  const { balance, checks } = await api('/inventory')
+  const { materials, kits, checks, balance } = await api('/inventory')
+  const amounts = new Map()
+  for (const row of materials) amounts.set(row.unit, (amounts.get(row.unit) || 0) + row.quantity)
+  const counts = overview([
+    [materials.length, '散件物料条目', '按名称、规格、单位和位置区分'],
+    [tally(materials, (r) => r.quantity === 0), '零库存条目', '保留历次盘点记录'],
+    [kits.filter(onSite).length, '现场物料套件', '在账 ' + kits.length + ' 套，已纳入资产清单'],
+    [tally(checks, (r) => !r.closed_at), '进行中的扫码盘点', '按资产编号核对'],
+  ])
   el.innerHTML =
-    `<div class="grid">${balance
-      .map(
-        (
-          b,
-        ) => `<section class="panel stack">${heading(esc(b.category), `<span class="badge">差异 ${b.missing.length}</span>`)}
-    ${chart('在账实存 / 理论库存', b.theory - b.missing.length, b.theory)}<p class="muted">${Object.entries(
-      b.locations,
+    `<section class="panel stack">
+    ${heading('现场物料清单', user.readOnly ? '' : btn('material', '登记物料', 'primary'))}
+    ${counts}
+    ${amounts.size ? `<div class="ops-breakdown"><span>散件库存</span>${[...amounts].map(([unit, qty]) => `<span><b>${qty}</b> ${esc(unit)}</span>`).join('')}</div>` : ''}
+    <small>散件按数量盘点，带编号的套件从 <a href="#assets">资产履历</a> 自动列出，无需重复登记。任务清单里的物料要求不计作实存。</small>
+    ${filterbar('搜索物料、规格、位置或保管人', [
+      ['scope', '物料范围', { all: '全部物料', loose: '散件物料', kit: '编号套件', empty: '零库存' }],
+    ])}
+    <div id="materials"></div>
+    </section>` + panel('资产扫码盘点记录', 'checks', user.readOnly ? '' : btn('new', '创建盘点'))
+  function edit(r = null) {
+    const fields = {
+      name: '物料名称',
+      spec: '规格 / 型号?',
+      location: '存放位置',
+      keeper: '保管人?',
+      notes: ['备注?', 'textarea'],
+    }
+    if (!r) Object.assign(fields, { unit: '计量单位（件、盒、卷等）', quantity: ['实存数量', 'number'] })
+    else fields.reason = '修改原因'
+    const m = form(
+      r ? '修改物料 · ' + r.name : '登记散件物料',
+      fields,
+      (d) =>
+        api(
+          '/materials',
+          r ? { ...r, ...d, action: '更新资料' } : { ...d, action: '登记', reason: '首次登记' },
+        ),
+      r || { unit: '件' },
     )
-      .filter(([k, n]) => n)
-      .map(([k, n]) => esc(k) + ' ' + n)
-      .join(' · ')}</p>
-    ${b.missing.length ? '待核 ' + esc(b.missing.join('、')) : ''}</section>`,
+    if (!r) {
+      const field = m.querySelector('[name=quantity]')
+      field.step = 1
+      field.min = 0
+    }
+  }
+  if (!user.readOnly) on(el, 'material', () => edit())
+  async function itemAction(key, row) {
+    if (row.kit) {
+      const { items, devices } = await api('/assets')
+      const asset = items.find((a) => a.id === row.id)
+      if (!asset) return toast('资产信息已变化，请刷新')
+      return assetDetails(asset, names(devices))
+    }
+    const r = materials.find((x) => x.id === row.id)
+    if (key === 'edit') return edit(r)
+    if (key === 'count') {
+      const m = form(
+        '盘点 · ' + r.name,
+        { quantity: ['实存数量（' + r.unit + '）', 'number'], reason: '盘点或变动说明' },
+        (d) => api('/materials', { ...r, ...d, action: '盘点' }),
       )
-      .join('')}</div>` + panel('盘点任务', 'checks', btn('new', '创建盘点', 'primary'))
+      const field = m.querySelector('[name=quantity]')
+      field.min = 0
+      field.step = 1
+      field.placeholder = '账面 ' + r.quantity + ' ' + r.unit
+      return
+    }
+    const { movements } = await api('/materials/' + r.id)
+    modal(
+      r.name + ' · 物料履历',
+      `<div class="stack">${movements
+        .map((x) => {
+          const s = x.snapshot
+          return `<article class="ops-trace">
+       <header><b>${esc(x.action)} · ${x.quantity} ${esc(s.unit)}</b><span class="badge">${x.change > 0 ? '+' : ''}${x.change}</span></header>
+       <small>${esc(x.created_at.slice(0, 16).replace('T', ' '))}　${esc(x.operator || x.actor)}</small>
+       <p>${esc(x.reason)}</p>${properties({ 名称: s.name, 规格: s.spec, 存放位置: s.location, 保管人: s.keeper, 备注: s.notes })}</article>`
+        })
+        .join('')}</div>`,
+    )
+  }
+  const rows = [
+    ...materials.map((r) => ({ ...r, type: '散件', qty: r.quantity + ' ' + r.unit })),
+    ...kits.map((r) => ({ ...r, kit: true, spec: r.serial, type: '编号套件', qty: r.status })),
+  ]
+  filterList(el, (match, { scope }) => {
+    const filtered = rows.filter(
+      (r) =>
+        (scope === 'all' ||
+          (scope === 'loose' && !r.kit) ||
+          (scope === 'kit' && r.kit) ||
+          (scope === 'empty' && r.quantity === 0)) &&
+        match(r.name, r.spec, r.keeper, r.location, r.notes),
+    )
+    const target = el.querySelector('#materials')
+    if (!filtered.length) {
+      target.innerHTML = rows.length
+        ? '<p class="ops-empty">当前筛选范围内没有物料。</p>'
+        : '<p class="ops-empty">现场还没有登记物料。登记名称、数量和存放位置后，可在此核对实存及变动。</p>'
+      return
+    }
+    stockTable(
+      target,
+      filtered,
+      {
+        name: '物料',
+        spec: '规格 / 编号',
+        qty: '库存 / 状态',
+        type: '类型',
+        location: '位置',
+        keeper: '保管人',
+        notes: '备注',
+      },
+      (r) =>
+        btn('detail', '详情') +
+        (r.kit
+          ? '<a class="btn" href="#assets">资产履历</a>'
+          : user.readOnly
+            ? ''
+            : btn('count', '盘点') + btn('edit', '修改')),
+      itemAction,
+    )
+  })
+  el.querySelector('#checks').insertAdjacentHTML(
+    'beforebegin',
+    `<div class="ops-breakdown">${balance.map((b) => `<span>${esc(b.category)}　应扫 ${b.theory}　遗失 ${b.missing.length}</span>`).join('') || '<small>按资产编号建账后，可按类型扫码盘点。</small>'}</div>`,
+  )
   function start(r = {}) {
     const m = form(
       r.id ? '继续盘点' : '创建盘点',
       {
-        category: ['范围', r.id ? { [r.category]: r.category } : categories],
+        category: [
+          '范围',
+          r.id
+            ? { [r.category]: r.category }
+            : Object.fromEntries(
+                balance.filter((b) => b.theory > 0).map((b) => [b.category, b.category]),
+              ),
+        ],
         scanned: ['新增扫码编号（换行或逗号分隔）?', 'textarea'],
         notes: '交接备注?',
         close: ['完成盘点并锁定结果', 'checkbox'],
@@ -294,8 +583,11 @@ async function inventory(el) {
     )
     scan(m.querySelector('[name=scanned]'), true)
   }
-  on(el, 'new', () => start())
-  table(
+  if (!user.readOnly) {
+    on(el, 'new', () => start())
+    el.querySelector('[data-act=new]').disabled = !balance.some((b) => b.theory > 0)
+  }
+  stockTable(
     el.querySelector('#checks'),
     checks
       .slice()
@@ -321,7 +613,7 @@ async function inventory(el) {
       actor: '负责人 ID',
       notes: '说明',
     },
-    (r) => btn('view', '详情') + (r.closed_at ? '' : btn('scan', '继续扫码')),
+    (r) => btn('view', '详情') + (user.readOnly || r.closed_at ? '' : btn('scan', '继续扫码')),
     (key, r) =>
       key === 'scan'
         ? start(r)

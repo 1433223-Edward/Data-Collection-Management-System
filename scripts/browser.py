@@ -183,9 +183,16 @@ def run(browser, base):
 
 
 def check_accounts(browser, p, base):
+    p.goto(base + "/#recruit")
+    p.locator("[name=video]").wait_for()
+    assert not p.locator("[name=enabled]").is_checked()
+    assert p.locator("[name=contact]").is_editable()
+    assert p.locator("[data-questions] > *").count() == 3
+    assert p.locator(".rec-share input").input_value().endswith("#apply?site=1")
+    p.screenshot(path="data/portal-recruit.png", full_page=True)
     p.locator('.rail a[href="#accounts"]').click()
     p.locator(".account-roles summary").click()
-    assert p.locator(".account-roles .rowitem").count() == 11
+    assert p.locator(".account-roles .rowitem").count() == 3
     p.screenshot(path="data/accounts-check.png")
     p.locator('[data-group="active"]').click()
     assert p.locator("dialog [data-member-id]").count() == 1
@@ -201,10 +208,7 @@ def check_accounts(browser, p, base):
     p.locator("dialog [name=password]").fill("test-lead-456")
     p.locator("dialog .primary").click()
     p.locator("tbody").get_by_text("管理账号", exact=True).wait_for()
-    p.locator("[data-invite]").click()
-    p.locator("dialog [name=invite]").fill("test-invite-123")
-    p.locator("dialog .primary").click()
-    p.get_by_text("管理邀请码", exact=True).wait_for()
+    p.screenshot(path="data/portal-accounts.png")
     actor = browser.new_page(viewport=dict(width=375, height=812))
     actor.set_default_timeout(8000)
     actor.goto(base)
@@ -215,55 +219,60 @@ def check_accounts(browser, p, base):
     assert not actor.locator(
         '.rail a[href="#accounts"],.rail a[href="#payroll"]'
     ).count()
+    actor.locator(".desk-hero").wait_for()
+    actor.screenshot(path="data/portal-lead.png")
+    actor.goto(base + "/#xdata")
+    actor.locator("#cloud-login").wait_for()
+    assert actor.locator('#page a[href="#tasks"]').count()
+    assert not actor.locator('#page a[href="#overview"]').count()
+    actor.goto(base + "/#users")
+    actor.locator("[data-member]").first.click()
+    assert not actor.locator("[data-salary],[data-profile-note]").count()
+    actor.locator("dialog [aria-label=关闭]").click()
+    actor.goto(base + "/#schedules")
+    actor.locator("[data-board]").wait_for()
+    actor.locator("[data-cell]").first.wait_for()
+    assert not actor.locator("[data-adjust],[data-pick-day]").count()
+    actor.locator("[data-cell]").first.click()
+    actor.locator(".tt-inspect").wait_for()
+    assert not actor.locator("[data-pick]").count()
+    actor.locator("dialog [aria-label=关闭]").click()
+    p.locator("[data-planner] select").select_option(label="测试丙")
+    p.locator("[data-planner] button").click()
+    p.get_by_text("排班授权 · 测试丙", exact=True).wait_for()
+    p.screenshot(path="data/portal-delegate.png")
+    actor.reload()
+    actor.locator("[data-adjust]").first.wait_for()
     actor.locator("#out").click()
     actor.locator('.sign a[href="#apply"]').click()
-    actor.get_by_text("注册采集员账号", exact=True).click()
-    assert not actor.locator("dialog [name=role]").count()
-    for name, value in dict(
-        username="new-worker",
-        password="new-worker-456",
-        confirmPassword="new-worker-456",
-        invite="test-invite-123",
-        name="测试新人",
-        contact="测试联系",
-        school="示例",
-        major="示例",
-        grade="大一",
-        period="一学期",
-        availability="周末",
-    ).items():
-        actor.locator(f"dialog [name={name}]").fill(value)
-    assert actor.evaluate(
-        "!['password','invite','confirmPassword'].some(k=>k in JSON.parse(sessionStorage.join))"
-    )
-    actor.locator("dialog .primary").click()
-    actor.locator(".sign input[name=username]").fill("new-worker")
-    actor.locator(".sign input[name=password]").fill("new-worker-456")
-    actor.locator(".sign form button").click()
-    actor.get_by_text("当前状态 · 待审核", exact=True).wait_for()
-    p.reload()
-    row = p.locator("tbody tr").filter(has_text="new-worker")
-    row.locator("[data-act=edit]").click()
-    p.locator("dialog .primary").click()
-    row.get_by_text("待培训", exact=True).first.wait_for()
-    actor.reload()
-    actor.get_by_text("查看学习任务", exact=True).wait_for()
-    actor.locator("#out").click()
+    actor.locator(".rec-progress").wait_for()
+    assert not actor.locator("[name=password]").count()
     manager = p.locator("tbody tr").filter(has_text="管理账号")
     manager.locator("[data-act=role]").click()
-    p.locator("dialog [name=role]").select_option("manager")
+    p.locator("dialog [name=role]").select_option("admin")
     p.locator("dialog .primary").click()
-    manager.get_by_text("现场管理员", exact=True).wait_for()
+    manager.get_by_text("系统管理员", exact=True).wait_for()
+    actor.goto(base + "/#login")
     actor.locator(".sign input[name=username]").fill("管理账号")
     actor.locator(".sign input[name=password]").fill("test-lead-456")
     actor.locator(".sign form button").click()
-    actor.locator('.rail a[href="#users"]').wait_for(state="attached")
+    actor.locator(".access-badge").wait_for()
     actor.goto(base + "/#users")
     actor.locator("[data-member]").first.click()
-    assert "现场管理员" in actor.locator("[data-salary-access]").inner_text()
-    assert not actor.locator("[data-salary],[data-day-pay]").count()
+    actor.locator("[data-salary]").wait_for()
+    assert actor.locator("[data-profile-note] textarea").is_editable() is False
+    actor.goto(base + "/#accounts")
+    actor.locator(".account-roles").wait_for()
+    assert not actor.locator("[data-create],[data-planner],[data-act=role]").count()
+    actor.screenshot(path="data/portal-readonly.png")
+    actor.goto(base + "/#recruit")
+    actor.locator("[name=video]").wait_for()
+    assert not actor.locator("[name=video]").is_editable()
+    assert not actor.locator("#page form button[type=submit]").count()
     actor.close()
-    print("Account creation, role menus, registration, login and approval passed.")
+    print(
+        "Account creation, exclusive scheduling, public entry and read-only access passed."
+    )
 
 
 def run_cloud_workspace(browser, base):
@@ -280,10 +289,12 @@ def run_cloud_workspace(browser, base):
             problems.append(str(r.status) + " " + r.url) if r.status >= 400 else None
         ),
     )
-    p.goto(base)
+    p.goto(base + "/#recruit")
     p.locator("input[name=username]").fill("admin")
     p.locator("input[name=password]").fill("test-operator")
     p.locator("form button").first.click()
+    p.locator("[name=video]").wait_for()
+    p.goto(base + "/#overview")
     p.locator("#dimensions").wait_for()
     assert "1.83 h" in p.locator(".meters").inner_text()
     assert not p.get_by_text("演示", exact=True).count()
@@ -467,7 +478,9 @@ def run_cloud_workspace(browser, base):
     p.locator("dialog [aria-label=关闭]").click()
     p.screenshot(path="data/field-devices-check.png")
     p.locator('[data-personnel] a[href="#schedules?history"]').click()
-    p.locator('.rail a.active[href="#schedules?history"]').wait_for()
+    p.locator('.rail a.active[href="#schedules"]').wait_for()
+    assert not p.locator('.rail a[href="#schedules?history"]').count()
+    p.locator(".cv-archive[open] [data-dates]").wait_for()
     assert "已排 0 人" in p.locator('[data-pick="2026-10-27"]').inner_text()
     p.locator('[data-pick="2026-10-26"]').click()
     assert (
@@ -485,7 +498,7 @@ def run_cloud_workspace(browser, base):
     p.locator("dialog [aria-label=关闭]").click()
     p.locator('.rail a[href="#schedules"]').click()
     p.locator("[data-board]").wait_for()
-    p.locator('.rail a[href="#schedules?history"]').click()
+    p.locator(".cv-archive:not([open]) > summary").click()
     p.locator("[data-history] details[open]").first.wait_for()
     p.goto(base + "/#payroll")
     p.locator("[data-view=daily]").click()
@@ -493,6 +506,7 @@ def run_cloud_workspace(browser, base):
     p.screenshot(path="data/field-pay-check.png")
     p.locator(".field-slip[open] a").click()
     p.locator("[data-adjust]").first.click()
+    p.locator("dialog .field-part").nth(1).wait_for()
     assert p.locator(".field-part").count() == 2
     p.locator("[data-remove]").last.click()
     p.locator("[name=action]").select_option("整班")
@@ -557,79 +571,46 @@ def run_cloud_workspace(browser, base):
     p.locator("[data-tag]").select_option("工具")
     assert p.locator("[data-task]").count() == 1
     p.locator("[data-task]").click()
-    p.locator("dialog [name=account]").select_option(index=1)
-    p.locator("dialog [name=note]").fill("先核对设备")
-    p.locator("dialog [data-dispatch] button").click()
-    p.get_by_text("已派 1 项", exact=True).first.wait_for()
     p.screenshot(path="data/task-library-check.png")
-    worker.reload()
-    worker.get_by_text("先核对设备", exact=True).wait_for()
-    worker.locator(".wb-sop summary").click()
+    p.locator("dialog [data-dispatch]").first.click()
+    p.locator("[data-preferred]").wait_for()
+    assert "?task=" in p.url
+    worker.goto(base + "/#instructions")
+    worker.locator("[data-cards] summary").first.click()
     worker.get_by_text("扣合并叠放", exact=True).wait_for()
+    worker.goto(base + "/#home")
 
-    def matrix_fixture(route):
-        from datetime import date, timedelta
-
-        days = [str(date(2026, 11, 30) + timedelta(days=i)) for i in range(13)]
-        ids = [f"D0{i}" for i in range(1, 7)]
-        values = [28800000, 21600000, 21599999, 28799999, None, 32222000]
-        entries = [
-            dict(
-                day=d,
-                device=device,
-                uploadedMs=ms,
-                strictMs=ms // 2,
-                pending=1,
-                missing=0,
-                people=[],
-            )
-            for j, d in enumerate(days[:-1])
-            if j != 3
-            for i, device in enumerate(ids)
-            if (ms := values[(i + j - 1) % 6]) is not None
-        ]
-        route.fulfill(
-            json=dict(
-                days=days[:-1],
-                start=days[0],
-                end=days[-1],
-                stops=[days[3]],
-                devices={v: v for v in ids},
-                entries=entries,
-            )
-        )
-
-    p.route("**/api/v1/work/devices", matrix_fixture)
     p.goto(base + "/#devices")
-    p.locator(".device-matrix").wait_for()
-    p.locator("[data-month]").select_option("2026-12")
-    assert p.locator(".device-matrix tbody tr").count() == 12
-    first = p.locator(".device-matrix tbody tr").first
-    assert first.locator(".hit").count() == 2 and first.locator(".near").count() == 2
-    assert first.locator(".blank").count() == 1 and "2 / 5" in first.inner_text()
-    assert "<8.000" in first.inner_text() and "<6.000" in first.inner_text()
-    p.screenshot(path="data/device-matrix-check.png")
-    p.locator("[data-machine]").select_option("D01")
-    p.locator("[data-hits]").click()
-    assert p.locator(".device-matrix tbody tr").count() > 0
-    assert (
-        p.locator(".device-matrix tbody tr").count()
-        == p.locator(".device-matrix .hit").count()
-    )
-    p.locator("[data-month]").select_option("2026-11")
-    p.locator("[data-hits]").click()
-    assert p.locator(".device-matrix tbody tr").count() == 1
-    p.unroute("**/api/v1/work/devices", matrix_fixture)
+    p.locator(".kit-fleet [data-kit]").first.wait_for()
+    assert p.locator("[data-component]").count() == 12
+    assert not p.locator(".device-matrix").count()
+    p.locator("[data-kit-edit]").click()
+    p.locator('dialog [data-key="software"] [name=asset]').fill("v2.0")
+    p.locator('dialog [data-key="gloveR"] [name=status]').select_option("正常")
+    p.locator("dialog [data-kit-save]").click()
+    p.locator("[data-unit]").get_by_text("v2.0").first.wait_for()
+    p.locator("[data-kit-issue]").click()
+    p.locator("dialog [name=component]").select_option("gloveL")
+    p.locator("dialog [name=note]").fill("左手食指弯曲读数漂移")
+    p.locator("[data-kit-save]").click()
+    p.locator("[data-component=gloveL] [data-state=异常]").wait_for()
+    p.screenshot(path="data/equipment-check.png")
+    p.locator(".kit-output summary").click()
+    p.locator(".kit-output form").wait_for()
     p.reload()
-    p.locator(".device-matrix [data-open-day]").first.click()
-    p.locator(".machine-details [aria-label=关闭]").click()
-    p.locator(".device-matrix [data-cell]").first.click()
-    p.screenshot(path="data/device-detail-check.png")
+    p.locator("[data-component=gloveL] [data-state=异常]").wait_for()
+    p.locator("[data-kind]").filter(
+        has=p.locator('option[value="异常与故障"]')
+    ).select_option("异常与故障")
+    assert p.locator(".kit-event").count() == 1
     p.set_viewport_size(dict(width=375, height=812))
     assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
-    p.locator(".machine-details .wb-worker a").first.click()
-    p.locator("dialog.dossier [data-readout]").wait_for()
-    p.locator("dialog [aria-label=关闭]").click()
+    p.locator("[data-component=gloveL]").click()
+    p.locator("dialog [name=status]").select_option("正常")
+    p.locator("dialog [name=reason]").fill("重新校准")
+    p.locator("[data-kit-save]").click()
+    p.locator("[data-component=gloveL] [data-state=正常]").wait_for()
+    p.locator(".kit-event").get_by_text("重新校准").first.wait_for()
     p.set_viewport_size(dict(width=1280, height=900))
     worker.goto(base + "/#mine")
     worker.get_by_text("查看个人档案", exact=True).click()
@@ -643,23 +624,110 @@ def run_cloud_workspace(browser, base):
     assert worker.evaluate("document.documentElement.scrollWidth<=innerWidth")
     worker.goto(base + "/#availability")
     worker.locator(".field-shifts").wait_for()
-    worker.locator('[data-plan="下周"]').click()
-    worker.locator('[data-d="0"][data-k="0"]:enabled').wait_for()
-    worker.locator('[data-d="0"][data-k="0"]').click()
+    worker.locator('[data-request-day="1"][data-add-slot="0"]').click()
+    assert worker.locator('[data-k="0"]').get_attribute("aria-pressed") == "true"
+    worker.locator('[data-request-day="1"].draft').click()
+    assert not worker.locator("[data-submit-day]").is_enabled()
+    worker.locator('[data-k="0"]').click()
     with worker.expect_response("**/availability") as result:
-        worker.locator('[data-plan="确认提交本周意愿"]').click()
+        worker.locator("[data-submit-day]").click()
     assert result.value.ok
     chosen = result.value.json()["slots"][0]["day"]
     p.goto(base + "/#schedules?day=" + chosen)
+    p.locator("[data-grid] .tt-date").first.wait_for()
+    assert p.locator("[data-grid] .tt-date").count() == 7
+    cell = p.locator(f'[data-cell="{chosen}"][data-kind="早班"]')
+    assert "待排" in cell.inner_text()
+    assert "台" in cell.locator("strong").text_content()
+    p.locator("[data-pick-day]").click()
+    p.locator("dialog [name=start]").fill("10:30")
+    p.locator("dialog [name=end]").fill("20:00")
+    p.locator("dialog form .primary").click()
+    p.locator("dialog .tt-inspect").wait_for()
+    assert "10:30–20:00" in p.locator("dialog .tt-focus").inner_text()
+    p.locator("dialog [aria-label=关闭]").click()
+    cell.click()
+    p.locator("[data-existing] [data-pick]").first.click()
+    assert p.locator("dialog [name=planned]").input_value() == "08:30-12:30"
+    p.locator("dialog [aria-label=关闭]").click()
+    p.locator('[data-step="7"]').click()
+    cell.wait_for(state="detached")
+    p.locator('[data-step="-7"]').click()
+    cell.wait_for()
     p.locator("[data-adjust]").first.click()
     p.locator("[data-use]").first.click()
     assert p.locator("[name=action]").input_value() == "整班"
     p.locator("[name=action]").select_option("临时班")
+    p.locator("dialog [name=device_id]").select_option(index=1)
+    p.locator("dialog [name=task_id]").select_option(index=1)
     p.locator("dialog .primary").click()
     p.get_by_text("现场修改", exact=False).first.wait_for()
+    p.locator(f'[data-cell="{chosen}"].filled').first.wait_for()
+    p.locator("[data-timeline] .cv-bar").first.click()
+    p.locator("dialog [data-modify]").wait_for()
+    p.locator("dialog [aria-label=关闭]").click()
     worker.reload()
     worker.locator(".field-shifts").get_by_text("临时班", exact=False).wait_for()
+    worker.goto(base + "/#home")
+    worker.locator(".desk-hero").wait_for()
+    worker.get_by_text("我的采集任务", exact=True).wait_for()
+    worker.screenshot(path="data/portal-home.png")
+    worker.goto(base + "/#instructions")
+    worker.locator("[data-cards]").wait_for()
+    assert "叠放保鲜盒" in worker.locator("[data-cards]").inner_text()
+    worker.screenshot(path="data/portal-tasks.png")
+    worker.goto(base + "/#records")
+    worker.locator("[data-record]").first.wait_for()
+    worker.screenshot(path="data/portal-records.png")
+    worker.set_viewport_size(dict(width=375, height=1250))
+    worker.goto(base + "/#payroll")
+    worker.get_by_text("我的工资条", exact=True).first.wait_for()
+    worker.screenshot(path="data/portal-wage.png", full_page=True)
     worker.close()
+    # Use an empty day in the test roster, outside the worker's application window.
+    p.goto(base + "/#schedules?day=2026-12-08")
+    old = p.locator('[data-cell="2026-12-08"]')
+    old.first.wait_for()
+    assert old.count() == 2
+    old.first.click()
+    p.locator("dialog [data-candidates] [data-pick]").first.click()
+    assert p.locator("dialog [name=planned]").input_value() == "08:30-15:30"
+    assert p.locator("dialog [name=action]").input_value() == "整班"
+    p.locator("dialog [aria-label=关闭]").click()
+    p.goto(base + "/#schedules?day=2026-12-10")
+    p.locator("[data-day-label]").filter(has_text="12月10日").wait_for()
+    p.locator("[data-pick-day]").click()
+    p.locator("dialog [name=start]").fill("10:30")
+    p.locator("dialog [name=end]").fill("20:00")
+    p.locator("dialog form .primary").click()
+    p.locator("dialog [data-candidates] [data-pick]").first.click()
+    assert p.locator("dialog [name=planned]").input_value() == "10:30-20:00"
+    assert p.locator("dialog [name=action]").input_value() == "临时班"
+    assert p.locator("dialog [name=shift]").input_value() == ""
+    p.locator("dialog [name=device_id]").select_option(index=1)
+    p.locator("dialog [name=task_id]").select_option(index=1)
+    with p.expect_response("**/field/day") as custom:
+        p.locator("dialog .primary").click()
+    assert custom.value.ok, custom.value.text()
+    custom_bar = p.locator(".cv-bar.cv-灵活")
+    custom_bar.wait_for()
+    assert "10:30–20:00" in custom_bar.inner_text()
+    assert p.locator('[data-cell="2026-12-10"].filled').count() == 3
+    p.locator(".cv-actions [data-start='510']").click()
+    assert "08:30–10:30" in p.locator("dialog .tt-focus").inner_text()
+    p.locator("dialog [aria-label=关闭]").click()
+    p.goto(base + "/#schedules?day=2026-12-11")
+    p.locator("[data-day-label]").filter(has_text="12月11日").wait_for()
+    p.locator("[data-class]").click()
+    p.locator("dialog [name=participants]").first.check()
+    p.locator("dialog select[name=device_id]").select_option(index=1)
+    p.locator("[data-save-training]").click()
+    p.locator("[data-join-training]").wait_for()
+    assert "同机培训" in p.locator(".cv-training-group").inner_text()
+    p.goto(base + "/#schedules?day=2026-12-04")
+    p.locator(".cv-empty").filter(has_text="试运行").wait_for()
+    assert not p.locator("[data-pick-day]").is_enabled()
+    assert p.locator("[data-board]").is_hidden()
     with pytest.MonkeyPatch.context() as env:
         _, out = install_cloud_mock(env, Path(os.environ["TEMP"]))
         from backend import xdata_archive
@@ -695,19 +763,169 @@ def run_cloud_workspace(browser, base):
     print("Cloud-backed workspace passed.")
 
 
+def run_mobile(browser, base):
+    """Check phone layouts using only an isolated, synthetic field roster."""
+    from tests.test_roster import synthetic_roster
+    from backend.core import connect, Context
+    from backend.field import bind, Binding
+    from contextlib import closing
+
+    synthetic_roster(Path(os.environ["TEMP"]))
+    with closing(connect()) as db:
+        bind(Binding(account="数采员甲", password="test-field-123"), Context(db))
+    errors = []
+    for username, password in [
+        ("admin", "test-operator"),
+        ("数采员甲", "test-field-123"),
+    ]:
+        phone = browser.new_context(
+            viewport=dict(width=375, height=667),
+            device_scale_factor=2,
+            is_mobile=True,
+            has_touch=True,
+            locale="zh-CN",
+        )
+        p = phone.new_page()
+        p.set_default_timeout(8000)
+        p.on("pageerror", lambda e: errors.append(str(e)))
+
+        def check(route):
+            issues = p.evaluate("""() => {
+                const issues = []
+                if (document.documentElement.scrollWidth > innerWidth + 1)
+                    issues.push('page width ' + document.documentElement.scrollWidth)
+                for (const el of document.querySelectorAll('dialog[open],input,select,textarea')) {
+                    if (!el.clientWidth || ['radio','checkbox','hidden'].includes(el.type)) continue
+                    if (el.matches('dialog')) {
+                        if (el.scrollWidth > el.clientWidth+1) issues.push('dialog overflow')
+                    } else if (parseFloat(getComputedStyle(el).fontSize)<16) issues.push('small '+el.type)
+                }
+                if (document.body.innerText.includes('加载未完成')) issues.push('load failed')
+                return [...new Set(issues)]
+            }""")
+            if issues:
+                errors.append((username, route, p.viewport_size, issues))
+
+        p.goto(base)
+        p.locator("[name=username]").fill(username)
+        p.locator("[name=password]").fill(password)
+        check("login")
+        p.locator("form button").first.tap()
+        p.locator("#out").wait_for()
+        staff = username == "admin"
+        if staff:
+            p.locator("#menu").tap()
+            p.locator(".rail.open").wait_for()
+            p.screenshot(path="data/mobile-menu.png", scale="css")
+            p.touchscreen.tap(350, 32)
+            p.locator(".rail").wait_for(state="hidden")
+            assert p.locator("#menu").get_attribute("aria-expanded") == "false"
+            p.locator("#menu").tap()
+            p.locator('.rail a[href="#mine"]').tap()
+            p.get_by_text("修改个人密码", exact=True).wait_for()
+            p.locator("#menu").tap()
+            p.locator("[aria-label=关闭菜单]").tap()
+            p.locator(".rail").wait_for(state="hidden")
+        else:
+            p.locator('.bottom a[href="#availability"]').tap()
+            p.locator(".bottom .active[href='#availability']").wait_for()
+        routes = p.locator(".rail a" if staff else ".bottom a").evaluate_all(
+            "els => els.map(a=>a.hash)"
+        )
+        if not staff:
+            routes.extend(["#instructions", "#records"])
+        for route in dict.fromkeys(routes):
+            p.goto(base + "/" + route)
+            if not staff and route in ("#instructions", "#records"):
+                p.locator(
+                    "[data-cards]" if route == "#instructions" else ".desk form"
+                ).wait_for()
+            elif not staff and route == "#payroll":
+                p.locator(".field-top").wait_for()
+            else:
+                p.wait_for_function(
+                    "hash => document.querySelector('.rail a.active,.bottom a.active')?.hash === hash",
+                    arg=route,
+                )
+            p.wait_for_load_state("networkidle")
+            p.locator("#page > :not(style,.loading)").first.wait_for(state="attached")
+            for w, h in [(375, 667), (844, 390), (390, 844), (956, 440), (320, 568)]:
+                p.set_viewport_size(dict(width=w, height=h))
+                p.wait_for_function("w => innerWidth === w", arg=w)
+                check(route)
+            p.set_viewport_size(dict(width=375, height=667))
+            if route in (
+                "#payroll",
+                "#schedules",
+                "#home",
+                "#overview",
+                "#availability",
+            ):
+                p.screenshot(
+                    path=f"data/mobile-{username}-{route[1:]}.png", scale="css"
+                )
+            if route == "#users":
+                p.locator("[data-member]").first.tap()
+                p.locator("[data-salary]").wait_for()
+                check("profile")
+                p.set_viewport_size(dict(width=844, height=390))
+                p.locator("[data-profile-note] textarea").fill("手机端演示")
+                check("profile landscape")
+                p.locator("dialog [aria-label=关闭]").first.tap()
+                p.set_viewport_size(dict(width=375, height=667))
+            if route == "#schedules":
+                p.locator('[data-cell][data-kind="中班"]').first.tap()
+                p.locator("dialog .tt-inspect").wait_for()
+                check("week timetable")
+                p.locator("dialog [aria-label=关闭]").first.tap()
+                axis = p.locator(".cv-scroll")
+                assert axis.evaluate("el=>el.scrollWidth<=el.clientWidth")
+                p.locator("[data-zoom]").tap()
+                assert axis.evaluate("el=>el.scrollWidth>el.clientWidth")
+                check("zoomed timetable")
+                p.locator("[data-zoom]").tap()
+                p.locator("[data-adjust]").first.tap()
+                p.locator(".field-part").first.wait_for()
+                check("shift editor")
+                p.locator("dialog [aria-label=关闭]").first.tap()
+            if route == "#payroll":
+                with p.expect_response("**/field/wages?*"):
+                    p.locator(".field-top form button").first.tap()
+                p.locator(".field-kpi").first.wait_for()
+            if route == "#availability":
+                p.locator('[data-apply-day="1"]').tap()
+                p.locator("[data-add-time]").tap()
+                p.locator("dialog [name=start]").fill("13:20")
+                check("shift request")
+                p.locator("dialog [aria-label=关闭]").first.tap()
+            if route == "#devices":
+                p.locator("[data-component=host]").tap()
+                p.locator("dialog .kit-form").wait_for()
+                check("device detail")
+                p.locator("dialog [aria-label=关闭]").first.tap()
+                p.locator("[data-kit-edit]").tap()
+                p.locator("dialog [data-key=software]").wait_for()
+                check("equipment editor")
+                p.locator("dialog [aria-label=关闭]").first.tap()
+        print(username, routes, errors, flush=True)
+        phone.close()
+    assert not errors, errors
+
+
 if __name__ == "__main__":
     (root / "data").mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=root / "data") as t:
         os.environ.update(
             TEMP=t, TMP=t, TMPDIR=t, DCMS_DB=t + "/demo.db", DCMS_DEMO="1"
         )
-        if "--operations" in sys.argv:
+        mobile = "--mobile" in sys.argv
+        if "--operations" in sys.argv or mobile:
             from tests.test_operations import working
             import pytest
 
             env = pytest.MonkeyPatch()
             working(Path(t).resolve(), env)
-            run = run_cloud_workspace
+            run = run_mobile if mobile else run_cloud_workspace
         edge = Path("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe")
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
@@ -724,9 +942,13 @@ if __name__ == "__main__":
                 break
             time.sleep(0.1)
         with sync_playwright() as p:
-            b = p.chromium.launch(
-                executable_path=os.getenv(
-                    "DCMS_BROWSER", str(edge) if edge.is_file() else None
+            b = (
+                p.webkit.launch()
+                if mobile
+                else p.chromium.launch(
+                    executable_path=os.getenv(
+                        "DCMS_BROWSER", str(edge) if edge.is_file() else None
+                    )
                 )
             )
             try:

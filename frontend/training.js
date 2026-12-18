@@ -81,20 +81,22 @@ function question(r = {}) {
 async function openCourse(t) {
   let b = modal(
     t.title,
-    `<div class="stack"><p class="prose">${esc(t.body)}</p><div id="video"></div><div id="attachment"></div><button class="primary">完成学习</button></div>`,
+    `<div class="stack"><p class="prose">${esc(t.body)}</p><div id="video"></div><div id="attachment"></div>${user.readOnly ? '<small>只读预览，不记录学习进度。</small>' : '<button class="primary">完成学习</button>'}</div>`,
   )
   let v = document.createElement('video')
   let save = (done) =>
+    !user.readOnly &&
     api('/training/' + t.id + '/progress', {
       version: t.version,
       seconds: v.currentTime || t.seconds || 0,
       done,
     })
-  b.querySelector('button').onclick = async () => {
-    await save(true)
-    b.close()
-    refresh()
-  }
+  if (!user.readOnly)
+    b.querySelector('button').onclick = async () => {
+      await save(true)
+      b.close()
+      refresh()
+    }
   if (t.media) {
     let w = b.querySelector('#video')
     v.preload = 'metadata'
@@ -177,16 +179,17 @@ async function exam() {
 }
 export async function learning(el) {
   let r = await api('/training'),
-    admin = can('teach')
+    admin = can('teach'),
+    editable = admin && !user.readOnly
   let count = r.courses.filter((x) => x.finished).length
-  el.innerHTML = `<section class="panel stack"><header><h2>入门课程 · ${count} / ${r.courses.length}</h2>${admin ? '<a href="#apply">招募链接与二维码</a><button id="new">新增章节</button>' : ''}</header><div class="bar"><i style="width:${(100 * count) / (r.courses.length || 1)}%"></i></div>
- <div>${r.courses.map((t, i) => `<header class="rowitem"><span>${esc(t.title)} <small>v${t.version}</small></span><div class="toolbar"><button data-open="${i}">${t.finished ? '复习' : t.seconds ? '继续' : '学习'}</button>${admin ? `<button data-edit="${i}">编辑</button><button data-del="${i}">下架</button>` : ''}</div></header>`).join('')}</div></section>
- <section class="panel stack"><header><h2>在线考试</h2><button class="primary" id="take">进入考试</button></header><small>通过线 ${esc(r.threshold)} 分，关键题必须答对。</small><div id="attempts"></div></section>
- ${admin ? '<section class="panel stack"><h2>待实操验收</h2><div id="practical"></div><header><h2>培训题库</h2><button id="add">添加试题</button></header><div id="bank"></div><h2>章节历史</h2><div id="versions"></div></section>' : ''}`
+  el.innerHTML = `<section class="panel stack"><header><h2>入门课程 · ${count} / ${r.courses.length}</h2>${admin ? '<a href="#apply">查看招募页</a>' : ''}${editable ? '<button id="new">新增章节</button>' : ''}</header><div class="bar"><i style="width:${(100 * count) / (r.courses.length || 1)}%"></i></div>
+ <div>${r.courses.map((t, i) => `<header class="rowitem"><span>${esc(t.title)} <small>v${t.version}</small></span><div class="toolbar"><button data-open="${i}">${user.readOnly ? '查看' : t.finished ? '复习' : t.seconds ? '继续' : '学习'}</button>${editable ? `<button data-edit="${i}">编辑</button><button data-del="${i}">下架</button>` : ''}</div></header>`).join('')}</div></section>
+ <section class="panel stack"><header><h2>在线考试</h2>${user.readOnly ? '' : '<button class="primary" id="take">进入考试</button>'}</header><small>通过线 ${esc(r.threshold)} 分，关键题必须答对。</small><div id="attempts"></div></section>
+ ${admin ? `<section class="panel stack"><h2>待实操验收</h2><div id="practical"></div><header><h2>培训题库</h2>${editable ? '<button id="add">添加试题</button>' : ''}</header><div id="bank"></div><h2>章节历史</h2><div id="versions"></div></section>` : ''}`
   el.querySelectorAll('[data-open]').forEach(
     (n) => (n.onclick = () => openCourse(r.courses[n.dataset.open])),
   )
-  el.querySelector('#take').onclick = exam
+  if (!user.readOnly) el.querySelector('#take').onclick = exam
   if (r.exams.length)
     table(
       el.querySelector('#attempts'),
@@ -200,8 +203,10 @@ export async function learning(el) {
       async (a, x) => score(await api('/exams/' + x.id)),
     )
   if (!admin) return
-  el.querySelector('#new').onclick = () => course()
-  el.querySelector('#add').onclick = () => question()
+  if (editable) {
+    el.querySelector('#new').onclick = () => course()
+    el.querySelector('#add').onclick = () => question()
+  }
   el.querySelectorAll('[data-edit]').forEach(
     (n) => (n.onclick = () => course(r.courses[n.dataset.edit])),
   )
@@ -218,7 +223,9 @@ export async function learning(el) {
     el.querySelector('#bank'),
     r.questions,
     { category: '分类', title: '题目', type: '类型', answer: '答案' },
-    () => '<button data-act="edit">编辑</button><button data-act="del">移除</button>',
+    editable
+      ? () => '<button data-act="edit">编辑</button><button data-act="del">移除</button>'
+      : undefined,
     async (a, q) => {
       if (a === 'edit') return question(q)
       if (confirm('移除试题？')) {
@@ -232,13 +239,13 @@ export async function learning(el) {
     r.versions,
     { target: '课程编号', stamp: '更新时间', actor: '操作员' },
     () => '<button data-act="open">查看版本</button>',
-    (a, v) => course(JSON.parse(v.snapshot)),
+    (a, v) => (editable ? course : openCourse)(JSON.parse(v.snapshot)),
   )
   table(
     el.querySelector('#practical'),
     (await api('/users')).filter((x) => x.status === '待实操'),
     { name: '姓名', mentor: '带教' },
-    () => '<button data-act="assess">验收</button>',
+    editable ? () => '<button data-act="assess">验收</button>' : undefined,
     (a, x) => practical(x, r.checks),
   )
 }

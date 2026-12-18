@@ -1,0 +1,135 @@
+.ops-counts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.ops-counts > div,
+.ops-trace {
+  display: grid;
+  align-content: start;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 14px;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.ops-counts > div:first-child {
+  border-color: transparent;
+  background: var(--light);
+}
+.ops-counts b {
+  font-size: 26px;
+  line-height: 1.25;
+}
+.ops-counts > div:first-child b,
+.ops-breakdown b {
+  color: var(--accent);
+}
+.ops-breakdown,
+.ops-filter {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.ops-breakdown > span {
+  padding: 5px 10px;
+  border-radius: 7px;
+  font-size: 13px;
+  background: var(--bg);
+  overflow-wrap: anywhere;
+}
+.ops-filter input {
+  flex: 1 1 230px;
+}
+.ops-filter select {
+  min-width: 0;
+}
+.ops-empty {
+  text-align: center;
+  padding: 22px 12px;
+  color: var(--muted);
+  background: var(--bg);
+  border-radius: 10px;
+}
+.ops-fields {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  overflow-wrap: anywhere;
+}
+.ops-fields dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+.ops-fields dd {
+  margin: 0;
+}
+.ops-fields > div:last-child {
+  grid-column: 1 / -1;
+}
+.ops-caption {
+  display: none;
+}
+@media (max-width: 900px) {
+  .ops-counts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ops-counts > div {
+    padding: 11px;
+  }
+  .ops-filter input {
+    flex-basis: 100%;
+  }
+  .ops-filter select {
+    flex: 1 1 110px;
+  }
+  .ops-list table {
+    display: block;
+    white-space: normal;
+  }
+  .ops-list thead {
+    display: none;
+  }
+  .ops-list tbody {
+    display: grid;
+    gap: 10px;
+  }
+  .ops-list tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  .ops-list td {
+    padding: 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+  .ops-list td:first-child {
+    font-weight: 650;
+  }
+  .ops-list td:last-child {
+    grid-column: 1 / -1;
+  }
+  .ops-list td:has(button, a) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    padding-top: 9px;
+    border-top: 1px solid var(--line);
+  }
+  .ops-list td button {
+    margin: 0;
+    padding-inline: 10px;
+  }
+  .ops-caption {
+    display: block;
+    font-size: 12px;
+    font-weight: normal;
+    color: var(--muted);
+  }
+}

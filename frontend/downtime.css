@@ -1,0 +1,114 @@
+.dt,
+.dt-form {
+  overflow-wrap: anywhere;
+}
+.dt-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  background: var(--light);
+  border-radius: 11px;
+}
+.dt-head strong {
+  color: var(--accent);
+  font-size: 20px;
+}
+.dt-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+}
+.dt-unit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.dt-unit header {
+  font-size: 16px;
+}
+.dt-unit header span {
+  font-size: 13px;
+  color: var(--state);
+  font-weight: 600;
+}
+.dt-unit header span:before {
+  content: '';
+  display: inline-block;
+  margin: 0 6px 1px 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.dt-unit.ready {
+  --state: var(--accent);
+}
+.dt-unit.spare {
+  --state: var(--muted);
+}
+.dt-unit.paused {
+  --state: #b54e20;
+  border-color: color-mix(in srgb, var(--state) 55%, var(--line));
+}
+.dark .dt-unit.paused {
+  --state: #ffb577;
+}
+.dt-unit .toolbar {
+  margin-top: auto;
+  padding-top: 6px;
+}
+.dt-entry {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+}
+.dt-entry summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 1.6fr) auto;
+  gap: 10px;
+  align-items: center;
+  cursor: pointer;
+}
+.dt-entry summary b:before {
+  content: '›';
+  display: inline-block;
+  margin-right: 9px;
+  color: var(--accent);
+}
+.dt-entry[open] summary b:before {
+  transform: rotate(90deg);
+}
+.dt-entry > .stack {
+  margin: 10px 0 0 16px;
+  gap: 5px;
+}
+.dt-form input,
+.dt-form select,
+.dt-form textarea {
+  width: 100%;
+  min-width: 0;
+}
+@media (max-width: 680px) {
+  .dt-entry summary {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  .dt-entry summary span:nth-child(2) {
+    grid-row: 2;
+    grid-column: 1/-1;
+    font-size: 13px;
+  }
+  .dt-head,
+  .dt-unit {
+    padding: 12px;
+  }
+  .dt-form input {
+    min-height: 44px;
+  }
+}

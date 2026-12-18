@@ -134,7 +134,7 @@ function showReport(el, d, b, kind, demo, cloud) {
         ? '占比以同日同设备的全体贡献为分母，包含未归属。'
         : '点击拆分查看逐任务的设备与人员明细。'
   el.innerHTML = `<header><p class="muted">${hint}</p><div class="toolbar"><button data-raw>上游 CSV</button>${!demo || ['collectors', 'contributions'].includes(kind) ? '<button data-zip>按日 ZIP</button>' : ''}</div></header><div id="groups"></div><div id="rows"></div>`
-  if (cloud) el.querySelector('.toolbar').remove()
+  if (cloud || user.readOnly) el.querySelector('.toolbar').remove()
   if (isContrib) {
     let groups = new Map()
     for (let r of list) {
@@ -240,7 +240,9 @@ function review(el, d, b) {
     el.querySelector('#links'),
     external,
     { label: '类型', id: '外部 ID', name: '名称', local: '本地对象', start: '起始', end: '截止' },
-    locked ? undefined : (r) => button('add', '绑定') + (r.link.id ? button('remove', '撤回') : ''),
+    locked || user.readOnly
+      ? undefined
+      : (r) => button('add', '绑定') + (r.link.id ? button('remove', '撤回') : ''),
     async (action, row) => {
       if (action === 'remove') {
         if (confirm('撤回此映射？已导入的批次不变。')) {
@@ -302,6 +304,7 @@ function review(el, d, b) {
         pending: '待筛',
       },
     )
+  if (user.readOnly) return section.querySelector('#commit').remove()
   bindButton(section.querySelector('#commit'), async () => {
     if (
       !confirm(
@@ -351,7 +354,7 @@ export async function render(page, el) {
       (online ? '' : 'primary') +
       '" href="#xdata">本地样例</a><a class="btn ' +
       (online ? 'primary' : '') +
-      '" href="#xdata?cloud">登录云平台 · 拉取与导出</a></div><div class="stack" id="xd-workspace"></div>'
+      `" href="#xdata?cloud">登录云平台 · ${user.readOnly ? '查看批次' : '拉取与导出'}</a></div><div class="stack" id="xd-workspace"></div>`
     el = el.querySelector('#xd-workspace')
     if (online) {
       const { cloudWorkspace } = await import('./cloud.js')
@@ -372,22 +375,27 @@ export async function render(page, el) {
  <label>归属口径<select name="basis"><option value="captured">采集日</option>${demo ? '' : `<option value="uploaded" ${b?.basis === 'uploaded' ? 'selected' : ''}>上传日（核对）</option>`}</select></label>
  <label>截止时间（可选）<input name="cutoff" placeholder="默认取云端时间" ${demo ? 'value="2026-10-29T00:00:00Z" readonly' : ''}></label><button class="primary">${demo ? '同步样例' : '拉取并对账'}</button></form>
  <small>每批最多 31 天。同步只创建候选批次，待财务核对后才能写入成绩。</small></section><div id="current" class="stack"></div>`
-  el.querySelector('#pull').onsubmit = async (e) => {
-    e.preventDefault()
-    let btn = e.submitter,
-      old = btn.textContent
-    btn.disabled = true
-    btn.textContent = '正在对账…'
-    try {
-      let data = await api(base + '/sync', Object.fromEntries(new FormData(e.target)))
-      keep({ batch: data.id, tab: 'contributions' })
-      if (data.duplicate) toast('内容与截止时间相同，已打开原批次')
-      refresh()
-    } finally {
-      btn.disabled = false
-      btn.textContent = old
+  const pull = el.querySelector('#pull')
+  if (user.readOnly) {
+    pull.nextElementSibling.textContent = '只读模式 · 可查阅历史批次及映射。'
+    pull.remove()
+  } else
+    pull.onsubmit = async (e) => {
+      e.preventDefault()
+      let btn = e.submitter,
+        old = btn.textContent
+      btn.disabled = true
+      btn.textContent = '正在对账…'
+      try {
+        let data = await api(base + '/sync', Object.fromEntries(new FormData(e.target)))
+        keep({ batch: data.id, tab: 'contributions' })
+        if (data.duplicate) toast('内容与截止时间相同，已打开原批次')
+        refresh()
+      } finally {
+        btn.disabled = false
+        btn.textContent = old
+      }
     }
-  }
   let main = el.querySelector('#current')
   if (!b) {
     main.innerHTML =
@@ -470,7 +478,8 @@ function showSnapshot(body, d, b, demo, cloud = false) {
     collectors: '采集员',
     'collection-clients': '设备',
     screeners: '筛选员',
-    ...(can('pay') && !cloud ? { trial: '任务试算', review: '映射与导入' } : {}),
+    ...(can('pay') && !cloud && !user.readOnly ? { trial: '任务试算' } : {}),
+    ...(can('pay') && !cloud ? { review: user.readOnly ? '查看映射' : '映射与导入' } : {}),
     trace: '对账追溯',
   }
   body.innerHTML = `<div class="meters">${metric('上传时长 · h', hours(a.uploaded_duration_ms), a.uploaded_count + ' 条 · 待筛 ' + (a.uploaded_count - a.screened_count) + ' 条')}${metric('严格通过 · h', hours(a.passed_duration_ms), a.passed_count + ' 条 · 已筛通过率 ' + pct(a.passed_count, a.screened_count))}${metric('抽检通过率', pct(s.sample_passed_count, s.sampled_count), '覆盖率 ' + pct(s.covered_count, s.screened_count) + ' · 缺时长 ' + s.screened_duration_missing_count + ' 条')}${metric('未归属贡献 · 行', d.reports.contributions.filter((x) => x.contribution.identity_id === null).length, d.pages.length + ' 份响应 · ' + d.split.length + ' 行分任务贡献')}</div>

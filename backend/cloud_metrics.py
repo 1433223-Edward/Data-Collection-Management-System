@@ -189,7 +189,7 @@ def profiles(c, start, end, uid=None):
         if uid != c.uid:
             fail("只能查看本人档案", 403)
     else:
-        require(c, "people")
+        require(c, "roster")
         require(c, "xdata")
     members = directory(c)
     if members is None:
@@ -209,7 +209,7 @@ def profiles(c, start, end, uid=None):
     scene = setting(c, "cloud_scene")
     show_pay = personal or c.can("pay")
     notes = {}
-    if not personal:
+    if c.can("people"):
         notes = {
             (n["account"], n["name"]): dict(
                 body=n["body"], revision=n["revision"], stamp=n["stamp"]
@@ -315,14 +315,19 @@ def profiles(c, start, end, uid=None):
                 k: person[k]
                 for k in ("account", "name", "pinyin", "role", "status", "group")
             },
-            "plan": plan,
+            "plan": plan
+            if show_pay
+            else {
+                day: [{k: v for k, v in slot.items() if k != "rate"} for slot in slots]
+                for day, slots in plan.items()
+            },
             **(
                 {
                     "note": notes.get(
                         (account, person["name"]), dict(body="", revision=0, stamp=None)
                     )
                 }
-                if not personal
+                if c.can("people")
                 else {}
             ),
             **({"salary": wage_summary(wages)} if show_pay else {}),

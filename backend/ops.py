@@ -129,7 +129,7 @@ AssetStatus = Literal[
     "可用", "使用中", "备用", "待检测", "维修中", "已返厂", "遗失", "报废", "出库"
 ]
 Category = Literal[
-    "触觉手套", "相机", "迷你主机", "数据线", "网络设备", "物料套件", "其他"
+    "触觉手套", "EMF", "相机", "踏板", "迷你主机", "数据线", "网络设备", "物料套件", "其他"
 ]
 
 
@@ -192,6 +192,33 @@ def create(data: Asset, c=Depends(ctx)):
     pk = store(c, "assets", data.model_dump(mode="json"))
     movement(c, pk, "入库", "首次登记", 1)
     return dict(id=pk)
+
+
+class AssetInfo(Record):
+    id: int
+    name: str = Field(min_length=1, max_length=80)
+    batch: str = ""
+    received: date
+    notes: str = ""
+    reason: str = Field(min_length=1)
+
+
+@router.post("/assets/update")
+def update_asset(data: AssetInfo, c=Depends(ctx)):
+    require(c, "assets")
+    old = record(c, "assets", data.id)
+    info = data.model_dump(mode="json", exclude={"reason"})
+    fields = {"name": "名称", "batch": "批次", "received": "入库日期", "notes": "备注"}
+    edits = [
+        f"{title} {old[key] or '无'} → {info[key] or '无'}"
+        for key, title in fields.items()
+        if old[key] != info[key]
+    ]
+    if not edits:
+        fail("资产资料没有变化")
+    store(c, "assets", info)
+    movement(c, data.id, "更新资料", " · ".join([data.reason, *edits]), 0)
+    return dict(id=data.id)
 
 
 class Move(Position):
@@ -311,7 +338,7 @@ def replace(c, data, stamp):
             reason=data.reason,
             destination=data.destination,
             cable=int(data.cable),
-            confirmed_by=c.uid if c.role in ("admin", "manager", "owner") else None,
+            confirmed_by=c.uid if c.can("manage") else None,
         ),
     )
 
@@ -325,7 +352,7 @@ def replace_glove(data: Replacement, c=Depends(ctx)):
 @router.post("/assets/confirm")
 def confirm(data: Record, c=Depends(ctx)):
     require(c, "assets")
-    if c.role not in ("admin", "manager", "owner"):
+    if not c.can("manage"):
         fail("请由管理员确认", 403)
     if not c.db.execute(
         "UPDATE glove_history SET confirmed_by=? WHERE id=? AND site_id=? AND confirmed_by IS NULL",
@@ -355,7 +382,9 @@ def history(pk: int, c=Depends(ctx)):
         qr=base64.b64encode(buf.getvalue()).decode(),
         movements=rows(
             c,
-            "SELECT * FROM asset_movements WHERE asset_id=? AND site_id=? ORDER BY id DESC",
+            """SELECT m.*, u.name operator FROM asset_movements m
+            LEFT JOIN users u ON u.id=m.actor AND u.site_id=m.site_id
+            WHERE m.asset_id=? AND m.site_id=? ORDER BY m.id DESC""",
             (pk, c.site),
         ),
     )
@@ -366,6 +395,86 @@ class Check(Record):
     scanned: list[str] = Field(default_factory=list, max_length=5000)
     notes: str = ""
     close: bool = False
+
+
+class Material(Record):
+    name: str = Field(min_length=1, max_length=80)
+    spec: str = Field(default="", max_length=100)
+    location: str = Field(min_length=1, max_length=64)
+    unit: str = Field(min_length=1, max_length=12)
+    quantity: int = Field(strict=True, ge=0, le=10_000_000)
+    keeper: str = ""
+    notes: str = ""
+    revision: int = Field(default=0, ge=0)
+    action: Literal["登记", "更新资料", "盘点"]
+    reason: str = Field(min_length=1)
+
+
+@router.post("/materials")
+def save_material(data: Material, c=Depends(ctx)):
+    require(c, "assets")
+    info = data.model_dump(exclude={"action", "reason", "id", "revision"})
+    previous = 0
+    if data.id is None:
+        if data.action != "登记" or data.revision:
+            fail("请先登记物料")
+    else:
+        old = record(c, "materials", data.id)
+        if old["revision"] != data.revision:
+            fail("物料已被其他人更新，请刷新后重新核对", 409)
+        previous = old["quantity"]
+        if data.action == "登记" or data.unit != old["unit"]:
+            fail("登记后的计量单位不可修改")
+        if data.action == "更新资料" and previous != data.quantity:
+            fail("库存变动请通过盘点登记")
+        if data.action == "盘点" and any(
+            info[k] != old[k] for k in info if k != "quantity"
+        ):
+            fail("请单独修改物料资料")
+    if one(
+        c,
+        """SELECT id FROM materials WHERE site_id=? AND name=? AND spec=?
+              AND unit=? AND location=? AND id<>?""",
+        (c.site, data.name, data.spec, data.unit, data.location, data.id or -1),
+    ):
+        fail("该位置已有相同物料，请直接更新原记录", 409)
+    stamp = now()
+    pk = store(
+        c,
+        "materials",
+        dict(info, id=data.id, revision=data.revision + 1, updated=stamp),
+    )
+    store(
+        c,
+        "material_movements",
+        dict(
+            material_id=pk,
+            actor=c.uid,
+            created_at=stamp,
+            action=data.action,
+            reason=data.reason,
+            change=data.quantity - previous,
+            quantity=data.quantity,
+            snapshot=json.dumps(info, ensure_ascii=False),
+        ),
+    )
+    return dict(id=pk, revision=data.revision + 1)
+
+
+@router.get("/materials/{pk}")
+def material_history(pk: int, c=Depends(ctx)):
+    require(c, "assets")
+    record(c, "materials", pk)
+    movements = rows(
+        c,
+        """SELECT m.*,u.name operator FROM material_movements m
+        LEFT JOIN users u ON u.id=m.actor AND u.site_id=m.site_id
+        WHERE m.site_id=? AND m.material_id=? ORDER BY m.id DESC""",
+        (c.site, pk),
+    )
+    for move in movements:
+        move["snapshot"] = json.loads(move["snapshot"])
+    return dict(movements=movements)
 
 
 def balance(c, category):
@@ -441,7 +550,16 @@ def inventory(c=Depends(ctx)):
                 missing=[x["serial"] for x in stock if x["status"] == "遗失"],
             )
         )
-    return dict(checks=checks, balance=summary)
+    kits = rows(
+        c,
+        """SELECT id,name,serial,batch,location,keeper,status,notes
+          FROM assets WHERE site_id=? AND category='物料套件'
+          AND status NOT IN ('报废','出库') ORDER BY serial""",
+        (c.site,),
+    )
+    return dict(
+        checks=checks, balance=summary, materials=listed(c, "materials"), kits=kits
+    )
 
 
 class Task(Record):

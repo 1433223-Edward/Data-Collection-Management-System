@@ -1,0 +1,695 @@
+.tt-board,
+.tt-roster {
+  padding: 0;
+  overflow: hidden;
+}
+.tt-tools,
+.tt-bottom,
+.tt-range,
+.tt-scope,
+.tt-period,
+.tt-filter,
+.tt-hint,
+.tt-choose,
+.tt-focus b,
+.tt-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.tt-tools,
+.tt-bottom,
+.tt-day-head {
+  padding: 16px 20px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.tt-tools {
+  gap: 12px;
+}
+.tt-tools button,
+.tt-range button {
+  min-height: 36px;
+  padding: 6px 10px;
+}
+.tt-range button[aria-label],
+.tt-scope button {
+  width: 36px;
+  padding-inline: 0;
+}
+.tt-filter,
+.tt-period {
+  flex-direction: row;
+}
+.tt-period {
+  font-size: 17px;
+  font-weight: 650;
+  position: relative;
+  color: var(--text);
+  padding: 3px 5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tt-period svg,
+.tt-filter svg {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.tt-period input {
+  font-size: 16px;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  padding: 0;
+}
+.tt-period input::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+}
+.tt-period:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 5px;
+}
+.tt-filter {
+  position: relative;
+  max-width: 186px;
+}
+.tt-filter svg {
+  position: absolute;
+  left: 10px;
+  pointer-events: none;
+}
+.tt-filter input {
+  padding-left: 34px;
+  width: 100%;
+}
+.tt-scope input,
+.tt-scope select {
+  height: 37px;
+  font-size: 14px;
+  padding-block: 5px;
+}
+.tt-scope select {
+  padding-inline: 8px;
+}
+.tt-board [data-preferred] {
+  margin: 0 18px 14px;
+}
+.tt-grid {
+  --axis: 105px;
+  --focus: color-mix(in srgb, var(--accent) 5%, var(--surface));
+  border-top: 1px solid var(--line);
+  isolation: isolate;
+}
+.tt-band-0 {
+  --hue: #3878cc;
+  --ink: #1e579d;
+  --tint: #eaf3ff;
+}
+.tt-band-1 {
+  --hue: #df912d;
+  --ink: #925304;
+  --tint: #fff4de;
+}
+.tt-band-2 {
+  --hue: #0a9380;
+  --ink: #076457;
+  --tint: #e2f5ee;
+}
+.tt-band-3 {
+  --hue: #865ec5;
+  --ink: #6841aa;
+  --tint: #f3edff;
+}
+.dark .tt-band-0 {
+  --ink: #a4cdff;
+  --tint: #203956;
+}
+.dark .tt-band-1 {
+  --ink: #ffce80;
+  --tint: #423726;
+}
+.dark .tt-band-2 {
+  --ink: #91dedf;
+  --tint: #183e46;
+}
+.dark .tt-band-3 {
+  --ink: #ceb3ff;
+  --tint: #382f51;
+}
+.tt-line {
+  display: grid;
+  grid-template-columns: var(--axis) repeat(7, minmax(0, 1fr));
+  border-bottom: 1px solid var(--line);
+}
+.tt-head {
+  background: color-mix(in srgb, var(--bg) 68%, var(--surface));
+}
+.tt-head .tt-date,
+.tt-cell {
+  border: 0;
+  border-radius: 0;
+  margin: 0;
+  min-width: 0;
+  background: transparent;
+  padding: 0;
+  min-height: 0;
+  white-space: normal;
+  width: 100%;
+}
+.tt-head .tt-date,
+.tt-box {
+  border-left: 1px solid var(--line);
+}
+.tt-head .tt-date {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 13px 2px;
+  line-height: 1.2;
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.tt-head .tt-date b {
+  display: grid;
+  place-content: center;
+  width: 29px;
+  height: 29px;
+  border-radius: 50%;
+  font-size: 17px;
+  letter-spacing: -0.3px;
+  color: var(--text);
+}
+.tt-head .tt-date small {
+  font-size: 11px;
+}
+.tt-date small:empty {
+  display: none;
+}
+.tt-line .tt-current,
+.tt-head .tt-date:hover {
+  background: var(--focus);
+}
+.tt-head .tt-current {
+  box-shadow: inset 0 -3px var(--accent);
+}
+.tt-head .tt-current,
+.tt-head .tt-now {
+  color: var(--accent);
+  font-weight: 650;
+}
+.tt-head .tt-now b {
+  background: #007d70;
+  color: #fff;
+}
+.tt-head .tt-date:focus-visible,
+.tt-cell:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+.tt-corner,
+.tt-axis {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.tt-axis > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  font-size: 15px;
+}
+.tt-axis svg {
+  width: 20px;
+  height: 20px;
+}
+.tt-axis small {
+  font-size: 12px;
+  line-height: 1.3;
+}
+.tt-box {
+  display: flex;
+  min-height: 116px;
+  min-width: 0;
+}
+.tt-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  color: var(--muted);
+  gap: 4px;
+  padding: 5px;
+  min-height: 100%;
+  font-size: 13px;
+  line-height: 1.4;
+  overflow: hidden;
+}
+.tt-cell:hover {
+  background: var(--light);
+  color: var(--accent);
+}
+.tt-bottom,
+.tt-hint {
+  gap: 16px;
+  padding-block: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.tt-bottom small {
+  font-size: 12px;
+}
+.tt-day-head {
+  gap: 12px;
+}
+.tt-day-head h2 {
+  margin-bottom: 2px;
+}
+.tt-person {
+  padding: 12px 20px;
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 2fr 94px;
+  align-items: center;
+  gap: 16px;
+  border-top: 1px solid var(--line);
+}
+.tt-person > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  align-items: flex-start;
+}
+.tt-person > div:last-child {
+  align-items: flex-end;
+}
+.tt-labels {
+  color: var(--muted);
+  background: var(--bg);
+  font-size: 13px;
+  padding-block: 9px;
+}
+.tt-labels span:last-child {
+  text-align: right;
+  padding-right: 10px;
+}
+.tt-person:not(.tt-labels):hover {
+  background: color-mix(in srgb, var(--light) 40%, var(--surface));
+}
+.tt-profile {
+  font-size: 12px;
+}
+.tt-intent span {
+  font-size: 13px;
+  color: var(--accent);
+}
+.tt-slot {
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--tint);
+  font-size: 13px;
+  line-height: 1.55;
+  display: grid;
+  gap: 1px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.tt-slot b {
+  color: var(--ink);
+}
+.tt-slot.excluded {
+  filter: grayscale(1);
+  text-decoration: line-through;
+}
+.tt-slot small {
+  color: var(--text);
+}
+.tt-purpose {
+  font-size: 12px;
+  color: var(--ink);
+}
+.tt-purpose.training,
+.tt-mine .tt-cell.booked.training {
+  background: color-mix(in srgb, var(--accent) 13%, var(--surface));
+  color: var(--accent);
+}
+.tt-purpose.training {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 5px;
+}
+.tt-bottom {
+  border-top: 1px solid var(--line);
+}
+.tt-focus {
+  padding: 12px;
+  border-radius: 9px;
+  background: var(--tint);
+  color: var(--ink);
+}
+.tt-choice {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  padding-block: 12px;
+}
+.tt-choice > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tt-choice button {
+  flex-shrink: 0;
+}
+.tt-choice small {
+  display: block;
+}
+.tt-choice .tt-slot {
+  margin-top: 6px;
+}
+.tt-inspect h3:not(:first-child) {
+  margin-top: 16px;
+}
+.tt-empty {
+  color: var(--muted);
+  padding-top: 4px;
+}
+.tt-choose {
+  flex-wrap: wrap;
+}
+.tt-choose button {
+  display: grid;
+  justify-items: center;
+  flex: 1;
+}
+.tt-mine {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  --axis: 100px;
+}
+.tt-mine .tt-date {
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px 0;
+}
+.tt-mine .tt-box {
+  min-height: 51px;
+  padding: 3px;
+}
+.tt-mine .tt-line:last-child {
+  border-bottom: 0;
+}
+.tt-mine .tt-axis {
+  background: color-mix(in srgb, var(--tint) 55%, var(--surface));
+  gap: 2px;
+}
+.tt-mine .tt-axis small {
+  display: block;
+  font-size: 11px;
+  color: var(--ink);
+}
+.tt-mine .tt-cell.free:hover {
+  background: var(--tint);
+  color: var(--ink);
+}
+.tt-mine .tt-cell.draft {
+  color: white;
+  background: #00796c;
+}
+.tt-mine .tt-cell.requested:hover {
+  border-style: solid;
+}
+.tt-mine .tt-cell {
+  font-size: 13px;
+  border-radius: 6px;
+  padding: 0;
+}
+.tt-mine .tt-cell.booked {
+  background: var(--tint);
+  color: var(--ink);
+  font-weight: 650;
+}
+.tt-mine .tt-cell.requested {
+  color: var(--accent);
+  background: var(--light);
+  border: 1px dashed var(--accent);
+}
+.tt-mine .tt-cell.free {
+  font-size: 17px;
+}
+.tt-hint {
+  padding: 0;
+  justify-content: space-between;
+  font-size: 12px;
+  gap: 4px;
+}
+.field-shifts.tt-personal {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+}
+.tt-personal .tt-entry {
+  display: grid;
+  grid-template-columns: 66px 1fr;
+  align-items: start;
+  gap: 8px;
+}
+.tt-personal .tt-entry time {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.5;
+  padding-block: 5px;
+}
+.tt-personal .tt-entry .tt-slot + .tt-slot {
+  margin-top: 6px;
+}
+.tt-personal .tt-entry .tt-slot {
+  padding-block: 9px;
+}
+@media (max-width: 1024px), (pointer: coarse) {
+  .tt-scope input,
+  .tt-scope select {
+    font-size: 16px;
+  }
+}
+@media (max-width: 1280px) {
+  .tt-grid {
+    --axis: 91px;
+  }
+  .tt-cell {
+    padding: 4px;
+  }
+  .tt-date small {
+    display: none;
+  }
+  .tt-axis small {
+    font-size: 11px;
+  }
+}
+@media (max-width: 1100px) {
+  .tt-grid {
+    --axis: 78px;
+  }
+  .tt-axis small {
+    display: block;
+    width: 44px;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .tt-tools,
+  .tt-day-head,
+  .tt-person,
+  .tt-bottom {
+    padding-inline: 14px;
+  }
+  .tt-period {
+    font-size: 15px;
+  }
+  .tt-filter {
+    max-width: 145px;
+  }
+  .tt-range,
+  .tt-scope {
+    gap: 5px;
+  }
+}
+@media (max-width: 760px) {
+  .panel.tt-board,
+  .panel.tt-roster {
+    padding: 0;
+  }
+  .tt-tools {
+    gap: 9px;
+    padding: 12px;
+  }
+  .tt-tools .tt-range,
+  .tt-scope {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .tt-filter {
+    flex: 1;
+    max-width: none;
+  }
+  .tt-period {
+    gap: 4px;
+    padding: 0;
+    font-size: 15px;
+  }
+  .tt-period svg {
+    width: 16px;
+  }
+  .tt-tools .tt-scope input,
+  .tt-tools .tt-scope select {
+    font-size: 16px;
+    min-height: 40px;
+  }
+  .tt-range button[aria-label],
+  .tt-tools button {
+    padding: 5px 8px;
+    min-height: 40px;
+  }
+  .tt-grid {
+    --axis: 58px;
+  }
+  .tt-head .tt-date {
+    flex-direction: column;
+    gap: 2px;
+    padding: 7px 0;
+    font-size: 12px;
+  }
+  .tt-head .tt-date b {
+    font-size: 15px;
+    width: 25px;
+    height: 25px;
+  }
+  .tt-box {
+    min-height: 66px;
+  }
+  .tt-line .tt-cell {
+    padding: 3px;
+    gap: 2px;
+  }
+  .tt-axis {
+    gap: 3px;
+  }
+  .tt-axis > div {
+    font-size: 12px;
+    gap: 3px;
+  }
+  .tt-axis svg {
+    width: 14px;
+    height: 14px;
+  }
+  .tt-axis small {
+    width: 36px;
+    font-size: 10px;
+    line-height: 1.25;
+  }
+  .tt-day-head {
+    padding: 12px;
+    gap: 7px;
+  }
+  .tt-day-head h2 {
+    font-size: 15px;
+  }
+  .tt-day-head small {
+    font-size: 11px;
+  }
+  .tt-day-head button.primary {
+    padding: 6px 8px;
+    font-size: 13px;
+  }
+  .tt-day-head .tt-range {
+    gap: 4px;
+  }
+  .tt-person {
+    grid-template-columns: 1fr auto;
+    gap: 6px 10px;
+    padding: 12px;
+  }
+  .tt-person.tt-labels {
+    display: none;
+  }
+  .tt-person > div:last-child {
+    grid-area: 1/2;
+  }
+  .tt-person > .tt-intent,
+  .tt-person > .tt-assignments {
+    grid-column: 1/-1;
+    align-items: stretch;
+  }
+  .tt-mine {
+    --axis: 51px;
+  }
+  .tt-mine .tt-box {
+    min-height: 47px;
+    padding: 2px;
+  }
+  .tt-mine .tt-cell {
+    font-size: 11px;
+    padding: 0;
+    word-break: keep-all;
+  }
+  .tt-mine .tt-axis small {
+    display: none;
+  }
+  .field-apply .tt-hint {
+    font-size: 11px;
+  }
+}
+@media (max-width: 400px) {
+  .tt-grid {
+    --axis: 49px;
+  }
+  .tt-tools,
+  .tt-day-head {
+    padding-inline: 8px;
+  }
+  .tt-period {
+    font-size: 14px;
+  }
+  .tt-period svg,
+  .tt-day-head .primary svg,
+  .tt-mine .tt-axis svg {
+    display: none;
+  }
+  .tt-mine {
+    --axis: 39px;
+  }
+  .tt-axis > div {
+    gap: 2px;
+  }
+  .tt-range button[aria-label] {
+    width: 32px;
+  }
+  .tt-mine .tt-box {
+    padding: 1px;
+  }
+  .tt-line .tt-cell {
+    padding: 2px;
+  }
+}

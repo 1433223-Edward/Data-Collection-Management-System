@@ -390,13 +390,139 @@ export async function render(page, el) {
     const current = today()
     const day =
       sessionStorage[dayKey(page)] || history.items.find((r) => r.day <= current)?.day || current
-    const data = await api('/schedules?day=' + day)
-    return admin(el, day, data, (panel, goDay) => personnelPanel(panel, history, day, goDay, refresh))
+    el.innerHTML = '<section class="panel stack field" data-personnel></section>'
+    return personnelPanel(el.firstChild, history, day, (d) => go('schedules', d), refresh)
   }
   const day = dayOf(page)
   const data = await api('/' + page + '?day=' + day)
+  if (page === 'availability' && user.fieldSite) return fieldApplication(el, data)
   if (page === 'availability') return student(el, day, data)
   admin(el, day, data)
+}
+
+async function fieldApplication(el, result) {
+  const { personalShifts } = await import('./field.js')
+  const { requestGrid } = await import('./timetable.js')
+  const minute = () => {
+    const clock = new Date(Date.now() + 8 * 3600000)
+    return clock.getUTCHours() * 60 + clock.getUTCMinutes()
+  }
+  let selected = 0,
+    chosen = [],
+    dirty = false
+  const applied = (day) => result.slots.filter((s) => s.day === day)
+  function load(i) {
+    selected = i
+    dirty = false
+    chosen = applied(result.week[i].day)
+    draw()
+  }
+  function draw() {
+    const item = result.week[selected],
+      day = item.day
+    el.innerHTML =
+      css +
+      `<section class="panel stack field-apply">
+      <header><h2>我的班表</h2><small>今天起 7 天 · 按天提交</small></header>
+      <div class="tt-grid tt-mine" data-my-week>${requestGrid(result, selected, chosen, minute())}</div>
+      <div class="tt-hint"><span>＋ 选择时段</span><span>申请 · 等待确认</span><span>已排 · 领班确认</span></div>
+      <header><b>${day}</b><small>${item.closed ? '当天已关闭申请' : dirty ? '更改待提交' : applied(day).length ? '已提交 ' + applied(day).length + ' 段' : '未提交申请'}</small></header>
+      ${
+        item.closed
+          ? `<div class="field-note">${esc(item.reason)}</div>`
+          : `
+      <div class="plan-slots">${item.templates
+        .map((t, i) => {
+          const on = chosen.some((s) => s.start === t.start && s.end === t.end)
+          const disabled = !on && day === today() && t.start <= minute()
+          return `<button data-k="${i}" aria-pressed="${on}" class="${on ? 'selected' : ''}" ${disabled ? 'disabled' : ''}>${esc(t.kind)}<span>${range(t)}</span></button>`
+        })
+        .join('')}</div>
+      <div class="toolbar"><button data-add-time>添加零散时段</button><small>可多选，再点取消</small></div>
+      ${chosen.length ? `<div class="toolbar">${chosen.map((s, i) => `<button data-delete-time="${i}">${range(s)}${s.temporary ? ' 临时' : ''} ×</button>`).join('')}</div>` : ''}
+      <button class="primary" data-submit-day ${!dirty ? 'disabled' : ''}>${!chosen.length && applied(day).length ? '撤回当天申请' : '提交当天申请'}</button>
+      <small>只有领班排定后才会显示设备与任务。已排班的日期请联系领班调整。</small>`
+      }
+    </section>${personalShifts(result.fieldShifts)}`
+    el.querySelector('[data-my-week]').onclick = (e) => {
+      const btn = e.target.closest('[data-apply-day],[data-request-day]')
+      if (!btn) return
+      const i = Number(btn.dataset.applyDay ?? btn.dataset.requestDay)
+      if (i !== selected) {
+        if (dirty && !confirm('放弃这一天未提交的修改？')) return
+        load(i)
+      }
+      if (Number(btn.dataset.addSlot) >= 0)
+        el.querySelector('[data-k="' + btn.dataset.addSlot + '"]')?.click()
+    }
+    if (item.closed) return
+    function change() {
+      chosen.sort((a, b) => a.start - b.start)
+      const saved = applied(day)
+      dirty =
+        chosen.length !== saved.length ||
+        chosen.some(
+          (s, i) =>
+            s.start !== saved[i].start ||
+            s.end !== saved[i].end ||
+            !!s.temporary !== !!saved[i].temporary,
+        )
+      draw()
+    }
+    el.querySelectorAll('[data-delete-time]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          chosen.splice(+b.dataset.deleteTime, 1)
+          change()
+        }),
+    )
+    el.querySelectorAll('[data-k]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          const { start, end } = item.templates[b.dataset.k]
+          const index = chosen.findIndex((s) => s.start === start && s.end === end)
+          if (index >= 0) chosen.splice(index, 1)
+          else {
+            if (chosen.some((s) => s.start < end && s.end > start)) return toast('该时段与当前申请重叠')
+            chosen.push({ day, start, end, preferred: true })
+          }
+          change()
+        }),
+    )
+    el.querySelector('[data-add-time]').onclick = () => {
+      const box = modal(
+        day + ' · 临时班申请',
+        `<form class="stack">
+      <label>开始时间<input type="time" name="start" required min="08:30" max="22:29"></label>
+      <label>结束时间<input type="time" name="end" required min="08:31" max="22:30"></label>
+      <small>请选择 08:30 至 22:30 之间的时间段，不能和其他申请重叠。</small>
+      <button class="primary">添加时段</button></form>`,
+      )
+      box.firstChild.onsubmit = (e) => {
+        e.preventDefault()
+        const { start, end } = period(Object.fromEntries(new FormData(e.target)))
+        if (start >= end || (day === today() && start <= minute()))
+          return toast('请检查起止时间，选择尚未开始的时段')
+        if (chosen.some((s) => s.start < end && s.end > start)) return toast('该时段与当前申请重叠')
+        chosen.push({ day, start, end, temporary: true })
+        box.close()
+        change()
+      }
+    }
+    el.querySelector('[data-submit-day]').onclick = async () => {
+      if (!chosen.length && !confirm('撤回 ' + day + ' 的申请？')) return
+      const panel = el.querySelector('.field-apply')
+      panel.inert = true
+      try {
+        result = await api('/availability', { day, slots: chosen, rev: item.rev })
+        toast(chosen.length ? '申请已提交，等待领班排班' : '已撤回当天申请')
+        load(selected)
+      } finally {
+        panel.inert = false
+      }
+    }
+  }
+  load(result.week[0].closed || minute() >= 1350 ? 1 : 0)
 }
 
 async function student(el, day, { week, slots, shifts, requests, fieldShifts = [] }) {

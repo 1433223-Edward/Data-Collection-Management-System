@@ -32,38 +32,23 @@ python3.12 -m venv .venv
 
 - 前端和后端同源 [http://127.0.0.1:8000](http://127.0.0.1:8000)，[报名页](http://127.0.0.1:8000/#apply)，[公开试算](http://127.0.0.1:8000/#simulator)。
 - [交互式接口文档](http://127.0.0.1:8000/docs) 及 [OpenAPI JSON](http://127.0.0.1:8000/openapi.json)。Swagger 界面资源可能需外网，业务页面无需 CDN。接口前缀 `/api/v1`。
-- 启动时幂等建表并初始化 `data/demo.db`，演示只绑定回环地址。在手机打开回环地址会指向手机自己。请按[部署手册](docs/deploy.md)建立独立内网正式库与 HTTPS 入口。
+- 检测到本机云端工作库时默认打开该工作库，否则初始化 `data/demo.db`，演示只绑定回环地址。在手机打开回环地址会指向手机自己。请按[部署手册](docs/deploy.md)建立独立内网正式库与 HTTPS 入口。
 - 停服用 Ctrl+C。重启保留数据。**只在确定丢弃演示数据时**，停服后运行 `python scripts/start.py --clear-demo`，再次启动重建。若无活跃环境，使用虚拟环境中的 python。
 - 端口被占用可指定 `python scripts/start.py --port 8080`。
 
-### 演示账号
+### 演示账号与工作路径
 
-均使用 `Demo12345`。演示邀请码 `LY2026`。请勿在演示库录入真实信息。
+用 `python scripts/start.py --demo` 启动隔离演示库。新建演示库的演示密码为 `Demo12345`，请勿录入真实资料。现场账号使用各自的密码。
 
-| 账号 | 权限或用途 |
+| 演示入口 | 用途 |
 |---|---|
-| admin / owner | 系统管理员 / 负责人，建议先用 admin |
-| manager | 现场管理员，经营分析与培训，默认无财务结算权 |
-| lead / lead2 | 现场领班，排班与生产 |
-| finance | 质检、计薪、确认、结算 |
-| tech | 设备、资产、任务和监控 |
-| s01 至 s25 | 已验收采集员，手机视图建议用 s01 |
-| s26 至 s30、trainee | 待培训 |
-| applicant | 待审报名 |
-| trainer | 带教，须在人员管理分配新人 |
-| collector | API 专用采集服务，不用于网页操作 |
-| 未登录 | 公开招募、练习、试算 |
+| 未登录的访客 | 看项目、试算报酬，开放报名后看视频、答题、联系领班 |
+| s01 至 s30 | 采集员，建议先用 s01 |
+| lead / lead2 | 领班，默认仅 lead 可以排班 |
+| owner | 只读系统管理员 |
+| admin | 原始系统管理员，管理全站、报名及账号 |
 
-演示库含五台运行主机、一台备用、22 支手套、30 个学生账号、10 个任务、两周历史记录和样例异常。历史日期随首次初始化确定。监控的在线状态由实时心跳判定。
-
-## 工作路径
-
-1. [管理员](docs/manual.md)在人员管理审核报名、指派带教，或为已有成员建立账号。账号应与成绩平台完全一致。培训课程可在「招募与培训 → 编辑」上传 MP4/WebM、VTT、图片及附件或填 HTTPS 地址。教学样例须经现场负责人复核。
-2. [学生](docs/student.md)在手机学习并考试，完成实操后提交可用时间。[排班手册](docs/plan.md)说明优化目标、约束、临时补位和领班确认。
-3. 维护任务、主机、手套和物料，运行[独立 Collector 与双目实验](docs/ops.md)。客户端接入需授权。
-4. 财务进入「成绩与质检」选择 CSV/XLSX，先预览再导入。样表见 `examples/quality.csv`。在「薪资管理 → 制度与回放」复制制度、调整费率和生效日，先回放再保存。详见[工资与导入规则](docs/pay.md)。确认和结算不会触发转账。
-5. 数据分析按天查看总量及成本，报告支持预览、编辑、Markdown 和 HTML 下载。[指标、权限、知识库和自动报告](docs/manual.md)。
-6. [独立静态招募页](examples/training.html)可直接打开，重建用 `python scripts/build_static.py --apply-url "https://example.org/#apply"`，换成已批准的报名地址。默认指向本机，正式报名与考试需要服务器。
+独立设备上报服务使用技术账号 collector，不能作为人员身份开通。河南云端工作库使用已同步的真实数据，空演示库不包含这些数据。现场的开通账号、七天选班、排班授权与计薪流程见[河南现场使用指南](docs/field-guide.md)、[采集员手机说明](docs/student.md)和[设备更换与寿命](docs/device-life.md)。
 
 ## 架构与目录
 
@@ -71,7 +56,7 @@ python3.12 -m venv .venv
 
 ## 正式库、部署与备份
 
-正式模式用 `python scripts/start.py --live`，首次启动前通过进程环境设置 `ADMIN_PASSWORD`（至少 12 位）、`INVITE_CODE`、`SITE_NAME`、`PROJECT_NAME`。默认 `data/live.db`。默认关闭报名，直至配置邀请码。首次启动后移除初始化密码环境变量。正式模式不启用演示账号。可用不同的 ADMIN_USER、项目名、场地名、强密码和邀请码运行 `python -m backend.bootstrap --new-site` 增加独立项目及场地。账号全库唯一，报名链接需带 `#apply?site=场地编号`。
+正式模式用 `python scripts/start.py --live`，首次启动前通过进程环境设置 `ADMIN_PASSWORD`（至少 12 位）、`SITE_NAME`、`PROJECT_NAME`。默认 `data/live.db`。默认关闭报名，由原始 admin 在报名设置中配置视频和联系方式后开启。首次启动后移除初始化密码环境变量。正式模式不启用演示账号。可用不同的 ADMIN_USER、项目名、场地名、强密码运行 `python -m backend.bootstrap --new-site` 增加独立项目及场地。账号全库唯一，报名链接需带 `#apply?site=场地编号`。
 
 Linux 服务器复制 `.env.example` 为 `.env` 并配置，执行 `docker compose up -d --build`，使用 `deployment/dcms.conf` 配置 HTTPS 反代。默认绑定回环，禁止以项目根目录作为网站目录。备份用 `python scripts/backup.py backup data/live.db backups/live.db`，恢复到新文件用 `python scripts/backup.py restore backups/live.db data/restored.db`，停服后将 DCMS_DB 指向验证后的副本。容器数据卷、环境隔离与恢复见[详细步骤](docs/deploy.md)。
 

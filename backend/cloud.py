@@ -1,6 +1,6 @@
-"""Loopback-only staging workbench. Cloud passwords never enter the demo DB."""
+"""XData workbench for loopback or the deployed site's own HTTPS origin."""
 
-import threading, time
+import os, threading, time
 from dataclasses import dataclass, field
 from fastapi import APIRouter, Depends, Request, Response, HTTPException
 from pydantic import BaseModel, Field, SecretStr
@@ -29,17 +29,23 @@ def config(scene=None):
 
 def local(request: Request, c=Depends(ctx)):
     require(c, "xdata")
-    if not (
-        setting(c, "demo", False) or setting(c, "cloud_scene")
-    ) or request.url.hostname not in (
-        "127.0.0.1",
-        "localhost",
-        "::1",
-    ):
-        fail("该入口仅供本机演示环境使用", 403)
+    scene = setting(c, "cloud_scene")
     origin = request.headers.get("origin")
-    if origin and origin != str(request.base_url).rstrip("/"):
-        fail("请从本机 DCMS 页面操作", 403)
+    domain = os.getenv("RAILWAY_PUBLIC_DOMAIN", "").lower()
+    if domain:
+        # Railway terminates TLS before forwarding to the application.
+        secure = request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
+        if not scene or request.url.hostname != domain or not secure:
+            fail("请使用本站 HTTPS 地址访问云平台", 403)
+        if (origin is not None or request.method != "GET") and origin != f"https://{domain}":
+            fail("请从本站 DCMS 页面操作", 403)
+    else:
+        if not (scene or setting(c, "demo", False)) or request.url.hostname not in (
+            "127.0.0.1", "localhost", "::1",
+        ):
+            fail("该入口仅供本机演示环境使用", 403)
+        if origin and origin != str(request.base_url).rstrip("/"):
+            fail("请从本机 DCMS 页面操作", 403)
     return c
 
 

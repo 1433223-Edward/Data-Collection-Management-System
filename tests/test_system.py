@@ -125,11 +125,13 @@ def test_training_and_referrals(client, c):
         contact="虚构",
         ref=ref,
     )
-    uid = post(client, "applications", d)["id"]
-    assert client.post(path + "applications", json=d).status_code == 409
-    login(client, "new_user", "Test12345")
-    assert client.get(path + "training").status_code == 403
-    login(client, "admin")
+    assert client.post(path + "applications", json=d).status_code == 410
+    uid = post(client, "users", {**d, "role": "student", "reason": "管理员核实"})["id"]
+    post(
+        client,
+        "users/" + str(uid),
+        {"mentor": 30, "referrer": 30, "reason": "跟进推荐"},
+    )
     post(client, "users/" + str(uid), {"status": "待培训"})
     login(client, "new_user", "Test12345")
     ts = client.get(path + "training").json()
@@ -222,7 +224,7 @@ def test_permissions_docs_files_feedback(client, c):
         client.post(path + "files", files={"file": ("a.exe", b"bad")}).status_code
         == 400
     )
-    login(client, "applicant")
+    login(client, "collector")
     assert client.get(f).status_code == 403
     login(client, "lead")
     assert client.get(path + "knowledge").json()["documents"]

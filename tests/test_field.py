@@ -31,6 +31,55 @@ def wages(client):
     return client.get("/api/v1/field/wages").json()["entries"]
 
 
+def test_timetable_week(site):
+    from backend.core import Context, save, setting
+
+    url = "/api/v1/field/day?day="
+    account = "数采员甲"
+    assert site.post(
+        "/api/v1/field/binding", json=dict(account=account, password="test-field-123")
+    ).is_success
+    uid = day(site, SAMPLE[0])["link"]["id"]
+    with closing(connect()) as db:
+        c = Context(db)
+        save(c, "field_roster", dict(setting(c, "field_roster"), stops=["2026-10-31"]))
+        db.execute(
+            "insert into shifts(site_id,user_id,day,start,end,kind,status) values(1,?,'2026-10-28',510,750,'早班','已发布')",
+            (uid,),
+        )
+        db.executemany(
+            "insert into availability(site_id,user_id,day,start,end) values(1,?,?,510,750)",
+            [(uid, d) for d in ("2026-10-25", SAMPLE[0], "2026-11-01", "2026-11-02")],
+        )
+
+    plain = site.get(url + SAMPLE[0]).json()
+    assert "week" not in plain
+    board = site.get(url + SAMPLE[0] + "&include_week=true").json()
+    week = board.pop("week")
+    assert plain == board
+    assert [d["day"] for d in week] == [
+        (date(2026, 10, 26) + timedelta(days=i)).isoformat() for i in range(7)
+    ]
+    assert week == site.get(url + "2026-11-01&include_week=true").json()["week"]
+    assert week[5] == dict(day="2026-10-31", stopped=True, entries=[])
+    assert week[1]["entries"][0]["slots"][0]["action"] == "排除"
+    assert week[2]["entries"][0]["slots"][0]["action"] == "待核"
+    assert len(week[0]["entries"][0]["slots"]) == 2
+    assert len(week[-1]["entries"]) == 1
+    assert not week[-1]["entries"][0]["slots"]
+    assert week[-1]["entries"][0]["intents"][0]["start"] == 510
+    for item in week:
+        daily = site.get(url + item["day"]).json()
+        assert item["stopped"] == daily["stopped"]
+        assert item["entries"] == [
+            {k: p[k] for k in ("account", "slots", "intents")}
+            for p in daily["people"]
+            if p["slots"] or p["intents"]
+        ]
+    login(site, account, "test-field-123")
+    assert site.get(url + SAMPLE[0] + "&include_week=true").status_code == 403
+
+
 def test_profile_totals_and_private_notes(site):
     from decimal import Decimal
     from backend.pay_rules import amount
@@ -266,9 +315,22 @@ def test_intent_bound_account_and_isolation(site):
         rev=member["rev"],
         slots=[dict(shift="早班", action="整班", planned="08:30-12:30")],
     )
+    assert site.post("/api/v1/field/day", json=data).status_code == 400
+    choices = site.get("/api/v1/field/resources").json()
+    data["slots"][0].update(
+        device_id=next(iter(choices["devices"])),
+        task_id=next(
+            t["id"]
+            for t in choices["tasks"].values()
+            if not (t["capped"] or t["missing"])
+        ),
+    )
     assert site.post("/api/v1/field/day", json=data).status_code == 200
     assert day(site, d)["slots"][0]["period"] == ""
     login(site, account, "test-field-123")
+    jobs = site.get("/api/v1/work/mine").json()
+    assert jobs[0]["task_id"] == data["slots"][0]["task_id"]
+    assert "08:30-12:30" in jobs[0]["note"]
     assert (
         site.get("/api/v1/availability?day=" + d).json()["fieldShifts"][0]["slots"][0][
             "shift"
@@ -285,9 +347,8 @@ def test_intent_bound_account_and_isolation(site):
 @pytest.mark.parametrize(
     "role,mode,can_edit",
     [
-        ("finance", "finance", False),
-        ("manager", "analysis", True),
-        ("lead", None, True),
+        ("admin", "finance", False),
+        ("lead", None, False),
     ],
 )
 def test_field_rights(site, role, mode, can_edit):
@@ -295,7 +356,7 @@ def test_field_rights(site, role, mode, can_edit):
         site.post(
             "/api/v1/users",
             json=dict(
-                username=role,
+                username="observer-" + role,
                 name="现场",
                 role=role,
                 password="test-field-234",
@@ -304,15 +365,19 @@ def test_field_rights(site, role, mode, can_edit):
         ).status_code
         == 200
     )
-    login(site, role, "test-field-234")
-    if role == "manager":
+    login(site, "observer-" + role, "test-field-234")
+    overview = site.get(
+        "/api/v1/field/day?day=" + SAMPLE[0] + "&include_week=true"
+    ).json()
+    assert overview["week"][0]["entries"] and not overview["canEdit"]
+    if role == "lead":
         r = site.get("/api/v1/roster")
         assert r.status_code == 200 and '"salary"' not in r.text
         p = r.json()["members"][0]
         note = dict(account=p["account"], name=p["name"], body="管理端备注", revision=0)
-        assert site.post("/api/v1/field/note", json=note).status_code == 200
+        assert site.post("/api/v1/field/note", json=note).status_code == 403
     assert site.get("/api/v1/field/wages?reports=true").status_code == (
-        200 if role == "finance" else 403
+        200 if mode == "finance" else 403
     )
     assert site.post("/api/v1/field/sync").status_code == 403
     wage = site.get("/api/v1/field/wages")
@@ -320,10 +385,6 @@ def test_field_rights(site, role, mode, can_edit):
         assert wage.status_code == 403
     else:
         assert wage.json()["mode"] == mode
-        if mode == "analysis":
-            assert all(
-                "pay" not in r and "scope" not in r for r in wage.json()["entries"]
-            )
     p = day(site, "2026-12-10")
     assert p["editable"] == can_edit
     data = dict(
@@ -337,3 +398,91 @@ def test_field_rights(site, role, mode, can_edit):
     assert site.post("/api/v1/field/day", json=data).status_code == (
         200 if can_edit else 403
     )
+
+
+def test_seven_day_application(site):
+    account = "数采员甲"
+    assert site.post(
+        "/api/v1/field/binding", json=dict(account=account, password="test-field-123")
+    ).is_success
+    login(site, account, "test-field-123")
+    path = "/api/v1/availability"
+    first = date.fromisoformat(today())
+
+    def submit(offset, clear=False, rev=None):
+        d = (first + timedelta(days=offset)).isoformat()
+        return site.post(
+            path,
+            json=dict(
+                day=d, slots=[] if clear else [dict(day=d, start=510, end=750)], rev=rev
+            ),
+        )
+
+    assert submit(7).status_code == 400 and submit(-1).status_code == 400
+    assert submit(6).is_success
+    result = submit(1).json()
+    assert len(result["slots"]) == 2 and len(result["week"]) == 7
+    assert submit(1, True).status_code == 409
+    assert len(submit(1, True, result["week"][1]["rev"]).json()["slots"]) == 1
+    login(site, "admin", "test-operator")
+    assert (
+        site.post("/api/v1/schedules/generate", json=dict(day=today())).status_code
+        == 403
+    )
+    assert (
+        site.post("/api/v1/attendance", json=dict(id=1, start=1, end=60)).status_code
+        == 403
+    )
+
+
+def test_resource_collision_and_plan_writer(site):
+    from backend.core import Context, save
+
+    d = (date.fromisoformat(today()) + timedelta(days=2)).isoformat()
+    assert site.post(
+        "/api/v1/users",
+        json=dict(
+            username="planner",
+            name="排班领班",
+            role="lead",
+            password="test-field-234",
+            reason="排班",
+        ),
+    ).is_success
+    with closing(connect()) as db:
+        save(
+            Context(db),
+            "schedule_lead_uid",
+            db.execute("select id from users where username='planner'").fetchone()[0],
+        )
+    login(site, "planner", "test-field-234")
+    board = site.get("/api/v1/field/day?day=" + d).json()
+    assert board["canEdit"] and not board["canBind"]
+    a, _, b = board["people"]
+    r = site.get("/api/v1/field/resources").json()
+    segment = dict(
+        shift="早班",
+        action="整班",
+        planned="08:30-12:30",
+        device_id=next(iter(r["devices"])),
+        task_id=next(
+            t["id"] for t in r["tasks"].values() if not (t["capped"] or t["missing"])
+        ),
+    )
+
+    def write(p, **overrides):
+        return site.post(
+            "/api/v1/field/day",
+            json=dict(
+                account=p["account"],
+                day=d,
+                rev=p["rev"],
+                slots=[dict(segment, **overrides)],
+            ),
+        )
+
+    assert write(a, task_id="missing").status_code == 400
+    assert write(a).is_success
+    assert write(a).status_code == 409
+    assert write(b).status_code == 409
+    assert write(b, shift="中班", planned="12:30-17:30").is_success

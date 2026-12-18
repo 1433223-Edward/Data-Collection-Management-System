@@ -7,10 +7,16 @@ from typing import Literal
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, model_validator
 
-from .core import TZ, audit, ctx, fail, notify, now, one, require, rows, today
+from .core import TZ, audit, ctx, fail, notify, now, one, require, rows, today, setting
 from .plan_engine import DEFAULT, Board, config, intersects, solve
 
 router = APIRouter(tags=["排班"])
+
+
+def legacy_write(c=Depends(ctx)):
+    if setting(c, "field_roster"):
+        fail("现场已使用统一排班，请在排班中心选择设备与任务并登记到场", 403)
+    return c
 
 
 class Period(BaseModel):
@@ -48,7 +54,7 @@ def deadline(day, cfg):
 
 
 @router.post("/schedules/config")
-def setup(data: Setup, c=Depends(ctx)):
+def setup(data: Setup, c=Depends(legacy_write)):
     require(c, "plan")
     ts = sorted(data.templates, key=lambda t: t.start)
     if any(a.end > b.start for a, b in zip(ts, ts[1:])):
@@ -84,12 +90,92 @@ class Slot(Period):
 class Intent(BaseModel):
     day: date
     slots: list[Slot] = Field(max_length=70)
+    rev: str | None = None
+
+
+def rolling_dates():
+    first = date.fromisoformat(today())
+    return [(first + timedelta(days=n)).isoformat() for n in range(7)]
+
+
+def application_window(c, config):
+    from .field import applications, own, revision, roster
+
+    dates = rolling_dates()
+    members = roster(c)
+    account = own(c, members) if c.role == "student" else None
+    member = members.get(account)
+    shifts, slots, week = [], [], []
+    for day in dates:
+        plan = member["plan"].get(day, []) if member else []
+        if plan:
+            shifts.append(dict(day=day, slots=plan))
+        intents = applications(c, day)[c.uid] if member else []
+        slots.extend(dict(s, day=day) for s in intents)
+        reason = ""
+        if not member:
+            reason = "请联系管理员绑定在岗名单"
+        elif day in config.get("stops", []):
+            reason = "停产日"
+        elif any(s["action"] != "排除" for s in plan):
+            reason = "已排班，如需调整请联系领班"
+        week.append(
+            dict(
+                day=day,
+                templates=DEFAULT,
+                closed=bool(reason),
+                reason=reason,
+                rev=revision(member, day, c.uid, intents) if member else None,
+            )
+        )
+    return dict(week=week, fieldShifts=shifts, slots=slots, shifts=[], requests=[])
+
+
+def submit_day(data, c, config):
+    if c.role != "student":
+        fail("仅在岗采集员可提交排班申请", 403)
+    d = data.day.isoformat()
+    window = application_window(c, config)
+    current = next((i for i in window["week"] if i["day"] == d), None)
+    if not current or any(s.day != data.day for s in data.slots):
+        fail("一次只申请一天，请选择今天起七天内的日期")
+    if current["closed"]:
+        fail(current["reason"], 409 if current["rev"] else 403)
+    previous = [s for s in window["slots"] if s["day"] == d]
+    if (data.rev is not None or previous) and data.rev != current["rev"]:
+        fail("申请已变化，请刷新后确认", 409)
+    values = sorted(data.slots, key=lambda s: s.start)
+    if any(a.end > b.start for a, b in zip(values, values[1:])):
+        fail("申请时段不能重叠")
+    stamp = now()
+    minute = int(stamp[11:13]) * 60 + int(stamp[14:16])
+    for s in values:
+        if d == stamp[:10] and s.start <= minute:
+            fail("申请时段已开始，请选择其他时间或联系领班")
+        if s.start < DEFAULT[0]["start"] or s.end > DEFAULT[-1]["end"]:
+            fail("申请时间须在 08:30 至 22:30 之间")
+    args = (c.site, c.uid, d)
+    c.db.execute(
+        "delete from availability where site_id=? and user_id=? and day=?", args
+    )
+    c.db.executemany(
+        """insert into availability(site_id,user_id,day,start,end,preferred,temporary,double_ok)
+           values (?,?,?,?,?,?,?,?)""",
+        [
+            (*args, s.start, s.end, s.preferred, s.temporary, s.double_ok)
+            for s in values
+        ],
+    )
+    audit(c, "提交排班申请" if values else "撤回排班申请", d)
+    return application_window(c, config)
 
 
 @router.get("/availability")
 def mine(day: date, c=Depends(ctx)):
     from .field import my_week
 
+    if cfg := setting(c, "field_roster"):
+        return application_window(c, cfg)
     week = days(day)
     values = (c.site, c.uid, week[0], week[-1])
     dates = []
@@ -129,6 +215,8 @@ def mine(day: date, c=Depends(ctx)):
 
 @router.post("/availability")
 def submit(data: Intent, c=Depends(ctx)):
+    if cfg := setting(c, "field_roster"):
+        return submit_day(data, c, cfg)
     week = days(data.day)
     if any(s.day.isoformat() not in week for s in data.slots):
         fail("只能提交本周意愿")
@@ -175,7 +263,7 @@ def own_shift(c, id):
 
 
 @router.post("/schedules/confirm/{id}")
-def confirm(id: int, c=Depends(ctx)):
+def confirm(id: int, c=Depends(legacy_write)):
     s = own_shift(c, id)
     if s["status"] == "已确认":
         return {"ok": True}
@@ -201,7 +289,7 @@ class Request(BaseModel):
 
 
 @router.post("/schedules/request")
-def request(data: Request, c=Depends(ctx)):
+def request(data: Request, c=Depends(legacy_write)):
     d = data.day.isoformat()
     if data.kind != "补位":
         s = own_shift(c, data.shift_id)
@@ -236,7 +324,7 @@ class Decision(BaseModel):
 
 
 @router.post("/schedules/decide/{id}")
-def decide(id: int, data: Decision, c=Depends(ctx)):
+def decide(id: int, data: Decision, c=Depends(legacy_write)):
     require(c, "plan")
     q = one(
         c,
@@ -411,7 +499,7 @@ class Assignment(Period):
 
 
 @router.post("/schedules/manual")
-def manual(data: Assignment, c=Depends(ctx)):
+def manual(data: Assignment, c=Depends(legacy_write)):
     require(c, "plan")
     d = data.day.isoformat()
     b = Board(c, d)
@@ -439,7 +527,7 @@ class Run(BaseModel):
 
 
 @router.post("/schedules/generate")
-def generate(data: Run, c=Depends(ctx)):
+def generate(data: Run, c=Depends(legacy_write)):
     require(c, "plan")
     d = data.day.isoformat()
     b = Board(c, d)
@@ -477,7 +565,7 @@ class Day(BaseModel):
 
 
 @router.post("/schedules/publish")
-def publish(data: Day, c=Depends(ctx)):
+def publish(data: Day, c=Depends(legacy_write)):
     require(c, "plan")
     b = Board(c, data.day.isoformat())
     count = 0
@@ -525,7 +613,7 @@ class Action(BaseModel):
 
 
 @router.post("/schedules/action")
-def action(data: Action, c=Depends(ctx)):
+def action(data: Action, c=Depends(legacy_write)):
     require(c, "plan")
     for id in data.ids:
         if data.action == "缺席":
@@ -549,7 +637,7 @@ class Recruit(Period):
 
 
 @router.post("/schedules/recruit")
-def recruit(data: Recruit, c=Depends(ctx)):
+def recruit(data: Recruit, c=Depends(legacy_write)):
     require(c, "plan")
     d = data.day.isoformat()
     if d < today():
@@ -578,7 +666,7 @@ class Presence(Period):
 
 
 @router.post("/attendance")
-def attend(data: Presence, c=Depends(ctx)):
+def attend(data: Presence, c=Depends(legacy_write)):
     from .people import reward_check
 
     require(c, "plan")

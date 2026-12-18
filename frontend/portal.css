@@ -1,0 +1,163 @@
+.desk {
+  --desk-ink: #123842;
+  --desk-mint: #9fe9d6;
+}
+.access-badge {
+  color: var(--accent);
+  background: var(--light);
+  font-size: 13px;
+  border-radius: 6px;
+  padding: 3px 10px;
+  margin-right: auto;
+}
+.desk-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: linear-gradient(110deg, #102f3d, #124c51);
+  padding: clamp(18px, 3vw, 32px);
+  border-radius: 16px;
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+.desk-hero::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -145px -145px auto auto;
+  width: 285px;
+  height: 285px;
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle, #94ffee1c 0 1px, transparent 2px 12px);
+}
+.desk-hero h2 {
+  font-size: clamp(22px, 3vw, 29px);
+  margin: 8px 0 14px;
+}
+.desk-hero header,
+.desk-hero small {
+  color: #b6dedf;
+  font-size: 13px;
+}
+.desk-hero a:not(.btn) {
+  color: var(--desk-mint);
+  font-weight: 600;
+}
+.desk-hero .btn {
+  color: var(--desk-ink);
+  background: var(--desk-mint);
+  border: 0;
+  padding-inline: 18px;
+  font-weight: 650;
+}
+.desk-next {
+  display: grid;
+  padding-left: 12px;
+  border-left: 3px solid var(--desk-mint);
+  margin-bottom: 14px;
+}
+.desk-next strong {
+  font-size: 17px;
+}
+.desk-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.desk-stats > div {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.desk-stats strong {
+  font-size: clamp(16px, 2.25vw, 24px);
+  letter-spacing: -0.5px;
+  line-height: 1.35;
+}
+.desk-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+  gap: 12px;
+}
+.desk-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.desk-link:hover {
+  text-decoration: none;
+  border-color: var(--accent);
+}
+.desk-link b {
+  font-size: 16px;
+}
+.desk-link small {
+  display: block;
+  margin-top: 4px;
+}
+.desk-link i {
+  font-size: 19px;
+  font-style: normal;
+  color: var(--accent);
+}
+.desk .day-row {
+  align-items: stretch;
+  gap: 8px;
+  white-space: normal;
+  text-align: left;
+}
+.review-note {
+  background: color-mix(in srgb, var(--gold) 12%, var(--surface));
+  border-left: 3px solid var(--gold);
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.desk summary {
+  cursor: pointer;
+}
+.account-options [hidden],
+dialog form label[hidden] {
+  display: none;
+}
+@media (max-width: 480px) {
+  .desk-stats small {
+    font-size: 12px;
+  }
+  .desk-links {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .desk-link {
+    position: relative;
+    padding: 13px;
+    align-items: flex-start;
+  }
+  .desk-link b {
+    font-size: 15px;
+    display: block;
+    padding-right: 9px;
+  }
+  .desk-links i {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    font-size: 16px;
+  }
+  .desk-hero .btn {
+    width: 100%;
+  }
+  .desk .field-shifts {
+    padding: 10px;
+  }
+}

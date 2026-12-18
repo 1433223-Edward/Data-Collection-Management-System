@@ -42,39 +42,46 @@ async function quality(el) {
       <textarea name="mapping">{}</textarea></details>
       <div class="toolbar"><button class="primary">预览文件</button><button type="button" data-history>批次与撤销</button><button type="button" data-device>设备日报</button></div></form></section>
     <section class="panel"><h2>质检明细</h2><div data-list></div></section>`
-  $(el, 'form').onsubmit = async (e) => {
-    e.preventDefault()
-    const payload = new FormData(e.target)
-    const preview = await api('/imports', payload)
-    if (preview.duplicate) return toast('已导入此文件，批次 #' + preview.id)
-    const box = modal(
-      '核对导入 · ' + preview.people_days + ' 个人日',
-      `<p>按账号和日期覆盖同类型整日明细，历史排班优先用于计薪，原始文件将留档。</p><div></div><button class="primary">确认导入</button>`,
-    )
-    table($(box, 'div'), preview.rows, {
-      line: '来源行',
-      source: '类型',
-      ...header,
-      match: '排班匹配',
-      kind: '班型',
-      ...times,
-      device: '主机',
-      task: '任务',
-    })
-    box.lastElementChild.onclick = async (e) => {
-      const btn = e.currentTarget
-      btn.disabled = true
-      try {
-        payload.set('commit', 'true')
-        const r = await api('/imports', payload)
-        box.close()
-        toast(r.duplicate ? '已导入' : '批次 #' + r.id + ' 已导入，待核 ' + r.issues + ' 个人日')
-        refresh()
-      } finally {
-        btn.disabled = false
+  if (user.readOnly) {
+    const tools = $(el, 'section')
+    const actions = $(tools, 'form .toolbar')
+    $(actions, '.primary').remove()
+    $(actions, '[data-history]').textContent = '查看导入历史'
+    tools.replaceChildren(actions)
+  } else
+    $(el, 'form').onsubmit = async (e) => {
+      e.preventDefault()
+      const payload = new FormData(e.target)
+      const preview = await api('/imports', payload)
+      if (preview.duplicate) return toast('已导入此文件，批次 #' + preview.id)
+      const box = modal(
+        '核对导入 · ' + preview.people_days + ' 个人日',
+        `<p>按账号和日期覆盖同类型整日明细，历史排班优先用于计薪，原始文件将留档。</p><div></div><button class="primary">确认导入</button>`,
+      )
+      table($(box, 'div'), preview.rows, {
+        line: '来源行',
+        source: '类型',
+        ...header,
+        match: '排班匹配',
+        kind: '班型',
+        ...times,
+        device: '主机',
+        task: '任务',
+      })
+      box.lastElementChild.onclick = async (e) => {
+        const btn = e.currentTarget
+        btn.disabled = true
+        try {
+          payload.set('commit', 'true')
+          const r = await api('/imports', payload)
+          box.close()
+          toast(r.duplicate ? '已导入' : '批次 #' + r.id + ' 已导入，待核 ' + r.issues + ' 个人日')
+          refresh()
+        } finally {
+          btn.disabled = false
+        }
       }
     }
-  }
   $(el, '[data-history]').onclick = async () => {
     const data = await api('/imports')
     const box = modal('导入历史', '')
@@ -90,7 +97,7 @@ async function quality(el) {
         actor: '操作人 ID',
         revoked: '撤销时间',
       },
-      (r) => (r.revoked ? '' : '<button data-act="revoke">撤销</button>'),
+      user.readOnly ? undefined : (r) => (r.revoked ? '' : '<button data-act="revoke">撤销</button>'),
       async (_, r) => {
         if (confirm('撤销该批次并恢复前一版数据？')) {
           await api('/imports/' + r.id + '/revoke', {})
@@ -142,6 +149,19 @@ const labels = {
 }
 async function ruleEditor() {
   const list = await api('/payroll/rules')
+  if (user.readOnly) {
+    const box = modal('工资制度 · 只读', '<div class="stack"></div>')
+    for (const entry of list) {
+      const block = document.createElement('details')
+      block.innerHTML = `<summary>${esc(entry.version)} · ${esc(entry.since)}</summary>
+        <p>${esc(entry.rule.model)} · 方案 ${esc(entry.rule.basis)} · 费率按工作日、周末排列</p>
+        ${Object.entries(labels)
+          .map(([key, label]) => `<div class="rowitem">${label}　${esc(entry.rule[key]) || '—'}</div>`)
+          .join('')}`
+      box.firstElementChild.append(block)
+    }
+    return
+  }
   const active = await api('/payroll/public?site_id=' + user.site_id)
   const box = modal(
     '制度版本与历史回放',
@@ -223,7 +243,7 @@ async function detail(r) {
       h.adjustments,
       { delta: '金额', reason: '调整原因', settled: '结算时间' },
       (x) =>
-        can('pay') && r.status === '已结算' && !x.settled
+        can('pay') && !user.readOnly && r.status === '已结算' && !x.settled
           ? '<button data-act="settle">结算补差</button>'
           : '',
       async (_, x) => {
@@ -237,9 +257,10 @@ async function detail(r) {
 }
 
 async function payroll(el) {
-  const admin = can('pay')
+  const admin = can('pay'),
+    editable = admin && !user.readOnly
   el.innerHTML = `<section class="panel stack"><div class="toolbar"><h2>${admin ? '人日工资核算' : '我的工资'}</h2><a href="#simulator" class="btn">工资试算</a>
-    ${admin ? '<button data-rule>制度与回放</button><button data-recalc>重新核算</button>' : ''}<button data-xlsx>导出所选日期 XLSX</button></div>
+    ${admin ? `<button data-rule>${editable ? '制度与回放' : '查看制度'}</button>` : ''}${editable ? '<button data-recalc>重新核算</button>' : ''}<button data-xlsx>导出所选日期 XLSX</button></div>
     ${ranges}
     <div class="muted">暂算待审金额会随质检变化。金额为空表示缺少依据或排除。</div><div data-list></div></section>`
   if (user.cloudScene && admin && !user.fieldSite) {
@@ -257,8 +278,8 @@ async function payroll(el) {
       new Blob([Uint8Array.from(atob(content), (s) => s.charCodeAt(0))]),
     )
   }
-  if (admin) {
-    $(el, '[data-rule]').onclick = ruleEditor
+  if (admin) $(el, '[data-rule]').onclick = ruleEditor
+  if (editable) {
     $(el, '[data-recalc]').onclick = async () => {
       const result = await api('/payroll/recalculate', dates(el))
       toast('已核算 ' + result.count + ' 个人日')
@@ -283,14 +304,16 @@ async function payroll(el) {
       { ...header, ...values },
       (r) =>
         `<button data-act="detail">明细</button>${
-          admin
-            ? (r.total ? '<button data-act="adj">调整</button>' : '') +
-              (r.status === '已计入'
-                ? '<button data-act="confirm">确认</button>'
-                : r.status === '已确认'
-                  ? '<button data-act="settle">结算</button>'
-                  : '')
-            : '<button data-act="review">申请复核</button>'
+          user.readOnly
+            ? ''
+            : admin
+              ? (r.total ? '<button data-act="adj">调整</button>' : '') +
+                (r.status === '已计入'
+                  ? '<button data-act="confirm">确认</button>'
+                  : r.status === '已确认'
+                    ? '<button data-act="settle">结算</button>'
+                    : '')
+              : '<button data-act="review">申请复核</button>'
         }`,
       (act, r) => {
         if (act === 'detail') return detail(r)
@@ -308,7 +331,7 @@ async function payroll(el) {
         }
         return action(act, [r])
       },
-      admin
+      editable
         ? { 批量确认: (xs) => action('confirm', xs), 正式结算: (xs) => action('settle', xs) }
         : undefined,
     )
@@ -324,10 +347,13 @@ export async function render(page, el) {
     return wages(el)
   }
   if (page === 'payroll' || page === 'ledger') return payroll(el)
-  const suffix = '?site_id=' + (user.site_id || 1)
+  const site = user.site_id || Number(new URLSearchParams(location.hash.split('?')[1]).get('site')) || 1
+  const suffix = '?site_id=' + site
   const { rule } = await api('/payroll/public' + suffix)
-  const admin = can('pay')
+  const admin = can('manage')
   payPublic(el, rule, (d) => api((admin ? '/payroll/curve' : '/payroll/simulate') + suffix, d), admin)
+  if (!user.id)
+    el.insertAdjacentHTML('afterbegin', `<a class="btn" href="#apply?site=${site}">← 返回项目报名</a>`)
   if (admin) {
     const btn = document.createElement('button')
     btn.textContent = '对比制度与回放历史'

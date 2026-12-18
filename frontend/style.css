@@ -609,6 +609,15 @@ dialog section .stack {
 .topbar button {
   padding: 8px;
 }
+.site-label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.rail-shade {
+  display: none;
+}
 .avatar {
   display: inline-grid;
   place-items: center;
@@ -796,16 +805,73 @@ main {
     grid-template-columns: 1fr 1fr;
   }
 }
-@media (max-width: 900px) {
+@media (max-width: 900px), (pointer: coarse) and (max-width: 1024px) {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    scroll-padding-block: 76px calc(90px + env(safe-area-inset-bottom));
+  }
+  html:has(.rail.open, dialog[open]) {
+    overflow: hidden;
+  }
+  #app {
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  }
   .work {
     margin: 0;
   }
   .rail {
     visibility: hidden;
+    width: min(88vw, calc(276px + env(safe-area-inset-left)));
+    padding: env(safe-area-inset-top) 12px calc(12px + env(safe-area-inset-bottom))
+      calc(12px + env(safe-area-inset-left));
+    scroll-padding-top: 76px;
+  }
+  .rail .brand {
+    display: none;
   }
   .rail.open {
     visibility: visible;
-    box-shadow: 0 0 0 100vw #0006;
+  }
+  .rail.open + .rail-shade {
+    display: block;
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+    transition: none;
+    background: #081a2f80;
+    z-index: 8;
+    touch-action: none;
+  }
+  .rail-user {
+    position: sticky;
+    top: env(safe-area-inset-top);
+    background: #122736;
+    border-bottom: 1px solid #ffffff30;
+    align-items: center;
+    gap: 6px;
+    padding-block: 6px;
+  }
+  .rail-user a {
+    flex: 1;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    padding: 6px 10px;
+    color: white;
+  }
+  .rail-user small {
+    display: block;
+    color: #bfd0db;
+  }
+  .rail-user button {
+    background: transparent;
+    border: none;
+    font-size: 22px;
+    transition: none;
   }
   .mobile {
     display: flex;
@@ -814,7 +880,13 @@ main {
     display: none;
   }
   .topbar {
-    gap: 8px;
+    gap: 6px;
+    padding: calc(8px + env(safe-area-inset-top)) 12px 8px;
+  }
+  .work .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 6;
   }
   .topbar strong {
     overflow: hidden;
@@ -823,6 +895,63 @@ main {
   }
   .student .scroll {
     max-width: 100%;
+  }
+  .student .bottom {
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  }
+  .student main {
+    padding-bottom: calc(90px + env(safe-area-inset-bottom));
+  }
+  .sign {
+    padding-block: calc(14px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-bottom));
+  }
+  dialog {
+    max-width: calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 20px);
+    max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);
+    scroll-padding-block: 70px 24px;
+    overscroll-behavior: contain;
+  }
+  dialog > header {
+    flex-wrap: nowrap;
+    padding: 6px 12px;
+    overflow-wrap: anywhere;
+  }
+  dialog > header button {
+    flex: none;
+  }
+  button,
+  .btn,
+  select,
+  input:not([type='checkbox'], [type='radio'], [type='hidden']),
+  .rail a,
+  .topbar a {
+    min-height: 44px;
+  }
+  .topbar button,
+  .rail-user button,
+  dialog > header button,
+  .topbar a[href='#notifications'] {
+    min-width: 44px;
+    flex-shrink: 0;
+  }
+  .topbar a[href='#notifications'] {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+    transition-property: border-color, background-color;
+  }
+  input[type='date']::-webkit-date-and-time-value {
+    text-align: left;
+    margin: 0;
+  }
+  .scroll,
+  .device-sheet {
+    overscroll-behavior-x: contain;
   }
 }
 @media (max-width: 600px) {
@@ -860,20 +989,10 @@ main {
     display: none;
   }
   .sign {
-    padding: 12px;
+    padding-inline: 12px;
   }
   .sign > .panel {
     padding: 22px;
-  }
-  input,
-  textarea,
-  select {
-    font-size: 16px;
-    max-width: 100%;
-  }
-  button,
-  .btn {
-    min-height: 40px;
   }
   td,
   th {
@@ -889,10 +1008,40 @@ main {
     display: none;
   }
   .topbar {
-    padding: 10px 14px;
+    padding-inline: 8px;
+    gap: 4px;
+  }
+  .site-label {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+  }
+  .site-label strong {
+    max-width: 100%;
+  }
+  .site-label .badge {
+    white-space: nowrap;
+    font-size: 11px;
+    padding: 0 5px;
+  }
+  .toolbar input[type='date'] {
+    flex: 1 1 132px;
+    padding-inline: 5px;
   }
   dialog section {
     padding: 14px;
+  }
+}
+@media (max-height: 480px) and (max-width: 1024px) {
+  .work .topbar {
+    position: static;
+  }
+  .student .bottom a {
+    flex-direction: row;
+    gap: 6px;
+  }
+  .student .bottom {
+    padding-block: 0 env(safe-area-inset-bottom);
   }
 }
 .roster-stats {
@@ -1122,7 +1271,6 @@ details .roster-rank {
     gap: 5px;
   }
   .roster form input {
-    font-size: 12px;
     padding: 6px 3px;
     width: 100%;
   }

@@ -116,7 +116,7 @@ with TestClient(app) as c:
     batch=c.post('/api/v1/xdata/sync',json={'start':'2026-10-26','end':'2026-10-27'}).json()
     assert batch.get("id") and not batch.get("error"),batch
     assert 'strong' in c.post('/api/v1/knowledge/preview',json={'body':'**标题**'}).json()['html']
-    assert c.post('/api/v1/users',json={'name':'测试','username':'new','role':'trainee','password':'Demo12345','reason':'验收'}).status_code==200
+    assert c.post('/api/v1/users',json={'name':'测试','username':'new','role':'student','password':'Demo12345','reason':'验收'}).status_code==200
     db=connect()
     assert not db.execute('pragma foreign_key_check').fetchall()
     assert db.execute('pragma integrity_check').fetchone()[0]=='ok'

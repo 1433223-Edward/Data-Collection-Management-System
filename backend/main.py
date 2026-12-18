@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.exceptions import RequestValidationError
 from . import core, people, training, ops, pay, plan, insights, xdata, cloud
 from .bootstrap import initialize
-from . import field, workbench
+from . import field, workbench, recruit, downtime, equipment
 
 
 @asynccontextmanager
@@ -36,6 +36,9 @@ for module in (
     cloud,
     field,
     workbench,
+    recruit,
+    downtime,
+    equipment,
 ):
     app.include_router(
         module.router, prefix="/api/v1", tags=[module.__name__.split(".")[-1]]
