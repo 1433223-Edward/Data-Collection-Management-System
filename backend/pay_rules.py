@@ -3,6 +3,7 @@
 from datetime import date
 from decimal import ROUND_HALF_UP, InvalidOperation, localcontext
 from decimal import Decimal as D
+from fractions import Fraction
 
 DEFAULT = {
     "model": "V2",
@@ -30,6 +31,8 @@ MULTI = ("多整班", "整班＋临时")
 
 
 def amount(x):
+    if isinstance(x, Fraction):
+        x = D(x.numerator) / x.denominator
     return format(D(x).quantize(D("0.01"), rounding=ROUND_HALF_UP), "f")
 
 
@@ -101,31 +104,44 @@ def calculate(
 ):
     with localcontext() as precision:
         precision.prec = 110
-        u, e, i = map(D, (uploaded, strict, ignored))
+        # The minute simulator supplies exact ratios. Keep them through all
+        # tiers and sums so a recurring hour value cannot lose half a cent.
+        # Stored payroll and the existing hour simulator still use Decimal.
+        number = Fraction if isinstance(uploaded, Fraction) else D
+        u, e, i = map(number, (uploaded, strict, ignored))
         if not 0 <= e <= i <= u <= 24 or kind not in (*LENGTHS, *MULTI):
             raise ValueError("需满足 0 ≤ 严格 ≤ 忽略触觉 ≤ 上传 ≤ 24，并指定有效班型")
         if kind in MULTI:
-            minutes = dec(allowance_minutes, 1440, 1)
+            minutes = number(dec(allowance_minutes, 1440, 1))
             if minutes != int(minutes):
                 raise ValueError("多段津贴需填写整数分钟")
         else:
             minutes = LENGTHS[kind] * 60
-        b = e + (i - e) * dec(rule["comp"])
+        b = e + (i - e) * number(dec(rule["comp"]))
 
         def rate(k):
-            return dec(rule[k][int(holiday)])
+            return number(dec(rule[k][int(holiday)]))
+
+        def hours(x):
+            if isinstance(x, Fraction):
+                return (
+                    format(D(x.numerator) / x.denominator, ".18f")
+                    .rstrip("0")
+                    .rstrip(".")
+                )
+            return str(x)
 
         def parts(x):
             if kind == "临时班":
-                return D(0), D(0), x * rate("temp")
+                return number(0), number(0), x * rate("temp")
             if rule["model"] == "V1":
                 price = min(
-                    dec(rule["cap"]),
-                    dec(rule["floor"]) + rate("legacyStep") * max(x - 2, 0),
+                    number(dec(rule["cap"])),
+                    number(dec(rule["floor"])) + rate("legacyStep") * max(x - 2, 0),
                 )
                 return (
                     rate("legacyBase"),
-                    rate("legacyBonus") if u >= dec(rule["threshold"]) else D(0),
+                    rate("legacyBonus") if u >= dec(rule["threshold"]) else number(0),
                     x * price,
                 )
             return (
@@ -146,10 +162,10 @@ def calculate(
             total=a if rule["basis"] == "A" else bpay,
             plan_a=a,
             plan_b=bpay,
-            effective=str(b),
-            strict=str(e),
-            uploaded=str(u),
-            ignored=str(i),
+            effective=hours(b),
+            strict=hours(e),
+            uploaded=hours(u),
+            ignored=hours(i),
             kind=kind,
             holiday=bool(holiday),
             basis=rule["basis"],

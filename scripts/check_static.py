@@ -46,8 +46,9 @@ with sync_playwright() as p:
         page.locator("[name=rate]").fill(str(rate))
         expect(page.locator("#salary strong")).to_have_text("¥" + amount)
     for kind, amount in [("多整班", "131.00"), ("整班＋临时", "122.00")]:
-        page.locator("[name=kind]").select_option(label=kind)
+        page.locator("[name=kind]").select_option(value=kind)
         expect(page.locator("#salary strong")).to_have_text("¥" + amount)
+    page.locator("[data-gap] summary").click()
     page.locator("[name=gap]").fill("1")
     expect(page.locator("#salary [aria-live]")).to_contain_text("不能超过")
     page.locator("#theme").click()

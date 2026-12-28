@@ -14,6 +14,7 @@ from PIL import Image
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, StrictInt
 
 from .core import ctx, fail, public_ctx, save, setting, today
+from .onboarding import public_dates, public_intro
 from .pay import simulate
 
 router = APIRouter(prefix="/recruit")
@@ -116,6 +117,8 @@ def view_config(c=Depends(ctx)):
 def configure(body: Config, c=Depends(ctx)):
     if c.role != "admin" or not c.can("manage"):
         fail("仅主管理账号可修改招募设置", 403)
+    if setting(c, "onboarding"):
+        fail("已切换到新人入项培训，请刷新后维护", 409)
     data = body.model_dump(mode="json")
     if body.video:
         url = HttpUrl(body.video)
@@ -137,11 +140,13 @@ def configure(body: Config, c=Depends(ctx)):
 
 @router.get("")
 def introduction(c=Depends(public_ctx)):
-    data = config(c)
+    onboarding = setting(c, "onboarding")
+    data = onboarding or config(c)
     example = dict(kind="中班", uploaded=3, rate=70)
     return dict(
-        intro=data["intro"],
-        available=available(data),
+        intro=public_intro(data["intro"]) or "现场按任务示范采集手部动作和受力信息。",
+        available=data["enabled"] if onboarding else available(data),
+        **({"onboarding": True, **public_dates(data)} if onboarding else {}),
         examples=[
             simulate({**example, "holiday": holiday}, c) for holiday in (False, True)
         ],
@@ -161,6 +166,8 @@ class Submission(Ticket):
 
 
 def stage(c, name, supplied=None):
+    if setting(c, "onboarding"):
+        fail("本场地已改为报名后登录学习，请刷新页面", 409)
     data = config(c)
     key = setting(c, KEY + "_secret")
     if not key or not available(data):

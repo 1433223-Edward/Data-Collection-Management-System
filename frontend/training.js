@@ -189,6 +189,8 @@ export async function learning(el) {
   el.querySelectorAll('[data-open]').forEach(
     (n) => (n.onclick = () => openCourse(r.courses[n.dataset.open])),
   )
+  if (admin)
+    el.insertAdjacentHTML('afterbegin', '<a class="btn" href="#recruit">新人入项 · 报名、线上成绩与实操审核 →</a>')
   if (!user.readOnly) el.querySelector('#take').onclick = exam
   if (r.exams.length)
     table(

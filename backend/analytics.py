@@ -25,15 +25,18 @@ def money(xs, k):
 def funnel(c):
     entries = rows(
         c,
-        """select u.id,u.status,u.qualified,
+        """select u.id,u.status,u.qualified,u.role,m.visited,
         (select count(distinct day) from attendance where user_id=u.id) visits,
         (select count(*) from progress p join courses t on t.id=p.course_id and p.version=t.version where p.user_id=u.id and t.active and p.finished is not null) done,
         (select min(started) from progress where user_id=u.id) start,
         (select max(finished) from progress where user_id=u.id) finish,
-        exists(select 1 from exams where user_id=u.id and passed=1) passed,
+        exists(select 1 from onboarding_exams where user_id=u.id) confirmed,
+        (exists(select 1 from exams where user_id=u.id and passed=1) or
+         exists(select 1 from onboarding_exams where user_id=u.id and passed=1)) passed,
         exists(select 1 from practical where user_id=u.id and passed=1) practice,
         exists(select 1 from quality where user_id=u.id and uploaded>0) produced
-        from users u where site_id=? and role in ('applicant','trainee','student')""",
+        from users u left join onboarding_members m on m.user_id=u.id
+        where site_id=? and role in ('applicant','trainee','student')""",
         (c.site,),
     )
     n = one(c, "select count(*) n from courses where site_id=? and active", (c.site,))[
@@ -42,9 +45,12 @@ def funnel(c):
     count = lambda test: sum(bool(test(x)) for x in entries)
     d = {
         "报名": len(entries),
-        "审核": count(lambda x: x["status"] not in ["已报名", "待审核"]),
-        "开始学习": count(lambda x: x["start"]),
-        "完成课程": count(lambda x: n and x["done"] == n),
+        "审核": count(lambda x: x["status"] == "待实操" if x["role"] == "applicant"
+                    else x["status"] not in ["已报名", "待审核"]),
+        "开始学习": count(lambda x: x["start"] or x["visited"] or x["confirmed"]),
+        # Opening materials does not prove completion. Count an explicit
+        # confirmation at exam start, never infer external playback duration.
+        "完成课程": count(lambda x: x["confirmed"] or (n and x["done"] == n)),
         "考试通过": count(lambda x: x["passed"]),
         "首次到场": count(lambda x: x["visits"]),
         "实操通过": count(lambda x: x["practice"]),

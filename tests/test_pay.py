@@ -81,6 +81,140 @@ def test_files():
 
 
 path = "/api/v1/"
+simulation = path + "payroll/simulate"
+curve = path + "payroll/curve"
+
+
+def test_public_minute_salary(client):
+    client.headers.pop("Authorization")
+    shift = {"kind": "中班", "holiday": False}
+    proposed = dict(**shift, uploaded_minutes=180, passed_minutes=126, gap_minutes=30)
+    result = client.post(simulation, json=proposed).json()
+    percent = dict(**shift, uploaded_minutes=180, rate="70.00", gap_minutes=30)
+    assert result == client.post(simulation, json=percent).json()
+    assert result["total"] == result["plan_b"] == "92.00"
+    assert result["plan_a"] == "80.00"
+    assert (result["strict"], result["effective"]) == ("2.1", "2.5")
+    assert "curve" not in result
+    assert client.post(curve, json=proposed).status_code == 401
+    hours = client.post(
+        simulation, json=dict(**shift, uploaded=3, rate=70, gap=".5")
+    ).json()
+    for key in ("total", "base", "bonus", "performance", "plan_a", "plan_b"):
+        assert result[key] == hours[key]
+    full_gap = {**percent, "gap_minutes": 54}
+    assert client.post(simulation, json=full_gap).json()["total"] == "101.60"
+
+
+def test_minute_rounding_and_limits(client):
+    # Exact totals include half-cent ties that disappear when hours are rounded first.
+    for kind, holiday, minutes, rate, total in (
+        ("临时班", False, 5, 1, "0.03"),
+        ("临时班", True, 2, 3, "0.04"),
+        ("临时班", False, 150, "80.02", "60.02"),
+        ("中班", True, 2, 1, "40.11"),
+        ("中班", False, 62, 97, "47.13"),
+        ("整班＋临时", True, 125, 98, "112.93"),
+        ("早班", False, 0, 0, "24.00"),
+        ("临时班", False, 1440, 100, "720.00"),
+    ):
+        data = {
+            "kind": kind,
+            "holiday": holiday,
+            "uploaded_minutes": minutes,
+            "rate": rate,
+        }
+        if kind == "整班＋临时":
+            data["minutes"] = 451
+        result = client.post(simulation, json=data).json()
+        assert result["total"] == total, data
+
+
+def test_minute_curve(client):
+    fields = {"kind": "多整班", "holiday": False, "minutes": 540}
+    minutes = dict(**fields, uploaded_minutes=240, passed_minutes=120, gap_minutes=75)
+    hours = dict(**fields, uploaded=4, rate=50, gap="1.25")
+    sample = client.post(curve, json=minutes).json()
+    costs = sample.pop("curve")
+    assert len(costs) == 10 and costs == client.post(curve, json=hours).json()["curve"]
+    assert sample == client.post(simulation, json=minutes).json()
+    assert sample["total"] == "134.00"
+    short = {"kind": "临时班", "holiday": False, "uploaded_minutes": 5, "rate": 1}
+    sample = client.post(curve, json=short).json()
+    assert sample["total"] == "0.03" and sample["curve"] == ["30.00"] * 10
+    short["uploaded_minutes"] = 0
+    assert client.post(curve, json=short).json()["curve"] == []
+    login(client, "s01")
+    assert client.post(curve, json=minutes).status_code == 403
+
+
+def test_invalid_minutes(client):
+    valid = {"kind": "早班", "holiday": False, "uploaded_minutes": 180, "rate": 70}
+    for patch in (
+        {"uploaded_minutes": -1},
+        {"uploaded_minutes": 1441},
+        {"uploaded_minutes": True},
+        {"uploaded_minutes": 150.5},
+        {"passed_minutes": 126},
+        {"rate": 70.001},
+        {"rate": 101},
+        {"rate": -1},
+        {"rate": None},
+        {"uploaded": 3},
+        {"gap": 0},
+        {"gap_minutes": 55},
+        {"gap_minutes": 0.5},
+        {"gap_minutes": -1},
+        {"gap_minutes": True},
+        {"holiday": 1},
+        {"kind": "多整班"},
+        {"kind": "整班＋临时", "minutes": 450.5},
+    ):
+        response = client.post(simulation, json={**valid, **patch})
+        assert response.status_code in (400, 422), patch
+    omitted = {k: v for k, v in valid.items() if k != "rate"}
+    for patch in (
+        {},
+        {"passed_minutes": 181},
+        {"passed_minutes": 1.5},
+        {"passed_minutes": False},
+    ):
+        assert client.post(simulation, json={**omitted, **patch}).status_code in (
+            400,
+            422,
+        )
+    assert client.post(curve, json=omitted).status_code in (400, 422)
+    mixed = {
+        "kind": "早班",
+        "holiday": True,
+        "uploaded": 3,
+        "rate": 60,
+        "gap_minutes": 2,
+    }
+    assert client.post(simulation, json=mixed).status_code in (400, 422)
+
+
+def test_student_rates_and_other_policies(client, monkeypatch):
+    policy = dict(DEFAULT, basis="A", holidays=["2026-12-21"], workdays=["2026-12-26"])
+    monkeypatch.setattr("backend.pay.rule_for", lambda c, day: ("管理用名称", policy))
+    public = path + "payroll/public"
+    assert client.get(public).json() == {"version": "管理用名称", "rule": policy}
+    client.headers.pop("Authorization")
+    assert client.get(public + "?student=true").json() == {
+        "rule": {k: v for k, v in policy.items() if k not in ("holidays", "workdays")}
+    }
+    request = {
+        "kind": "中班",
+        "holiday": False,
+        "uploaded_minutes": 180,
+        "rate": 70,
+        "gap_minutes": 30,
+    }
+    result = client.post(simulation, json=request).json()
+    assert result["total"] == "80.00" and result["plan_b"] == "92.00"
+    policy.update(LEGACY)
+    result = client.post(simulation, json=request).json()
+    assert result["model"] == "V1" and result["total"] == "81.25"
 
 
 def submit(client, content, commit=True):

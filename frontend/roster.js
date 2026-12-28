@@ -1,4 +1,5 @@
 import { api, esc, modal, toast, can, user } from './ui.js'
+import { showNewcomers } from './newcomers.js'
 import { roles } from './accounts.js'
 import { slotCard } from './timetable.js'
 
@@ -197,7 +198,7 @@ export async function roster(el, query = '', group = 'active', search = '', acco
   const members = r.members
   const inGroup = (p, k) => k === 'all' || p.group === k
   el.innerHTML = `<section class="panel roster stack">
-    <div class="toolbar"><h2>${esc(r.fieldSite)} · 人员名单</h2><span class="badge">共 ${members.length} 人</span><div class="grow"></div>
+    <div class="toolbar"><h2>${esc(r.fieldSite)} · 人员名单</h2><span class="badge">正式名单 ${members.length} 人</span><div class="grow"></div>
     <form class="toolbar"><input type="date" required name="start" aria-label="起始日期" value="${r.start}">至<input type="date" required name="end" aria-label="结束日期" value="${r.end}"><button>查询</button><button type="button" data-recent>默认日期</button></form></div>
     <div class="toolbar">${Object.entries(groups)
       .map(([k, v]) => {
@@ -207,13 +208,21 @@ export async function roster(el, query = '', group = 'active', search = '', acco
       .join('')}<div class="grow"></div>
     <input type="search" aria-label="搜索人员" placeholder="姓名、拼音或云端账号" value="${esc(search)}">
     </div>
-    <div class="toolbar"><small data-info aria-live="polite"></small><span class="badge">人员对照 · 只读</span><div class="grow"></div>${can('plan') ? '<a href="#schedules">排班与班型调整 →</a>' : ''}</div>
+    <div data-newcomers class="stack" hidden></div>
+    <div class="toolbar"><small data-info aria-live="polite"></small><span class="badge">正式名单 · 只读</span><div class="grow"></div>${can('plan') ? '<a href="#schedules">排班与班型调整 →</a>' : ''}</div>
     <div class="roster-list"></div>
   </section>`
   const input = el.querySelector('input[type=search]'),
     list = el.querySelector('.roster-list')
   function render() {
     const keyword = normalize(input.value)
+    if (r.newcomers) {
+      const panel = el.querySelector('[data-newcomers]')
+      panel.hidden = false
+      showNewcomers(panel, r.newcomers.filter((p) =>
+        [p.name, p.account].some((v) => normalize(v).includes(keyword)),
+      ), !!keyword)
+    }
     const people = members.filter(
       (p) =>
         inGroup(p, group) && [p.name, p.pinyin, p.account].some((v) => normalize(v).includes(keyword)),

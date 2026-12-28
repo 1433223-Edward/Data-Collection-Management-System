@@ -56,9 +56,9 @@ const pages = {
   duty: ['领班工作台', 'home', portal, 'roster'],
   instructions: ['任务清单', 'task', portal],
   records: ['我的录制', 'bars', portal],
-  recruit: ['报名设置', 'book', people, 'settings'],
+  recruit: ['报名与培训', 'book', people, 'roster'],
   mine: ['我的', 'people', people],
-  simulator: ['工资试算', 'pay', pay],
+  simulator: ['工资计算器', 'pay', pay],
   apply: ['项目报名', 'people', people],
   accounts: ['账号管理', 'settings', people, 'people'],
   localTasks: ['本地任务配置', 'task', (_, el) => ops('tasks', el), 'ops'],
@@ -90,8 +90,9 @@ window
   .addEventListener('change', () => toggleMenu(false))
 mode()
 function login() {
-  app.innerHTML = `<div class="sign"><div class="panel stack">${brand()}<h1>登录工作台</h1><small>使用 DCMS 账号登录，系统会按身份显示可用功能。</small><form class="stack"><label>账号<input required name="username" autocomplete="username" placeholder="输入 DCMS 账号"></label><label>密码<input required type="password" name="password" autocomplete="current-password" placeholder="输入密码"></label><button class="primary">登录</button></form><header><a class="btn" href="#apply">了解项目与报名</a><a href="#simulator">薪资模拟器</a></header><small>新人先了解项目、观看培训并完成小测，联系领班确认后由管理员开通账号。</small>${demo ? '<div class="panel muted">仅供演示 · 全部为虚构数据<br>管理员 admin　采集员 s01　密码 Demo12345</div>' : user.cloudWorkspace ? '<small>请使用管理员开通的 DCMS 账号。XData 账号仅用于登录云平台。</small>' : ''}</div></div>`
-  app.querySelector('form').onsubmit = async (e) => {
+  app.innerHTML = `<div class="sign"><div class="panel stack">${brand()}<h1>登录工作台</h1><small>已报名的新人可用报名账号继续学习、查看成绩和入群信息。</small><form class="stack"><label>账号<input required name="username" autocomplete="username" placeholder="输入 DCMS 账号"></label><label>密码<input required type="password" name="password" autocomplete="current-password" placeholder="输入密码"></label><button class="primary">登录</button></form><header><a class="btn" href="#apply">了解项目与报名</a><a href="#simulator">工资计算器</a></header><small>初次参与请从报名入口开始。实操与排班等待领班安排。</small>${user.cloudWorkspace ? '<small>请使用 DCMS 账号。XData 账号仅用于登录云平台。</small>' : ''}</div></div>`
+  const form = app.querySelector('form')
+  form.onsubmit = async (e) => {
     e.preventDefault()
     let btn = e.submitter
     btn.disabled = true
@@ -109,6 +110,7 @@ function nav(list, p) {
   return list
     .flatMap((k) => {
       if (k === 'users' && user.cloudScene && can('people')) return [k, 'accounts']
+      if (k === 'users' && user.role === 'lead') return [k, 'recruit']
       if (k === 'training') return ['recruit', k]
       return [k]
     })
@@ -129,18 +131,28 @@ async function draw() {
     logged = !!localStorage.token
   try {
     if (logged) {
-      Object.assign(user, await api('/auth/me'))
+      const account = await api('/auth/me')
+      if (seq !== n) return
+      Object.keys(user).forEach((key) => delete user[key])
+      Object.assign(user, account)
       demo = user.demo
     } else {
+      const info = ['apply', 'simulator'].includes(p)
+        ? await api('/applications/public?student=true')
+        : await api('/applications/public')
+      if (seq !== n) return
       Object.keys(user).forEach((k) => delete user[k])
-      let info = await api('/applications/public')
-      demo = info.demo
+      user.demo = demo = info.demo
       user.brand = info.brand
       user.cloudWorkspace = info.cloudWorkspace
-      if (!['apply', 'simulator'].includes(p)) return login()
+      if (!['apply', 'simulator'].includes(p)) {
+        if (!app.querySelector('.sign form')) login()
+        return
+      }
     }
     if (seq !== n) return
-    let staff = !!user.permissions?.length && user.role !== 'collector'
+    const applicant = user.role === 'applicant'
+    let staff = !!user.permissions?.length && !applicant && user.role !== 'collector'
     let available = Object.keys(pages)
       .slice(0, 19)
       .filter(
@@ -174,10 +186,18 @@ async function draw() {
     )
       p = 'home'
     if (p === 'payroll' && !can('pay') && user.role !== 'student') p = 'mine'
+    if (applicant && p !== 'simulator') {
+      p = 'apply'
+      if (!location.hash.startsWith('#apply')) history.replaceState(null, '', '#apply')
+    }
     const fieldPlan = p === 'schedules' && user.fieldSite
     const active = p
     const title =
-      fieldPlan && location.hash === '#schedules?devices' ? '按日查看现场班次' : pageName(active)
+      p === 'apply' && user.onboarding
+        ? '新人培训'
+        : fieldPlan && location.hash === '#schedules?devices'
+          ? '按日查看现场班次'
+          : pageName(active)
     const railKey = 'rail-scroll-' + user.site_id + '-' + user.id
     const identity = [user.name, roles[user.role]]
       .filter((value, i, all) => value && all.indexOf(value) === i)
@@ -213,7 +233,7 @@ async function draw() {
             )}<div class="foot">Asia / Shanghai · UTC+8</div></nav><button type="button" class="rail-shade" aria-label="收起管理菜单" tabindex="-1" data-dismiss-menu></button>`
         : ''
     const badge = user.readOnly
-      ? '全站只读'
+      ? can('cloud_sync') ? '云端同步 · 新人管理' : '全站只读'
       : user.role === 'lead'
         ? can('plan')
           ? '可排班'
@@ -223,9 +243,15 @@ async function draw() {
       user.fieldSite && user.role === 'student'
         ? ['home', 'availability', 'payroll', 'mine']
         : ['home', 'availability', 'learn', 'mine']
-    const content = `<div class="${staff ? 'work' : 'student'}"><div class="topbar">${staff ? `<button class="mobile" id="menu" aria-label="管理菜单" aria-expanded="false" aria-controls="navigation">${icon('menu')}</button>` : ''}<div class="site-label"><strong>${esc(user.site?.name || 'DCMS')}</strong>${demo ? '<span class="badge">演示</span>' : user.cloudScene ? '<span class="badge">XData · 预发布</span>' : ''}</div><div class="grow"></div><button title="切换明暗" aria-label="切换明暗" id="mode">${icon('moon')}</button>${logged ? `<a href="#notifications" aria-label="消息中心，${Number(user.unread) || 0} 条未读">${icon('mail')} ${user.unread || ''}</a><a class="desktop" href="#mine">${esc(identity)}</a><button id="out" aria-label="退出登录">${icon('logout')}</button>` : '<a href="#login">登录</a>'}</div>
+    const accountLinks = applicant
+      ? '<button id="out">退出登录</button>'
+      : logged
+        ? `<a href="#notifications" aria-label="消息中心，${Number(user.unread) || 0} 条未读">${icon('mail')} ${user.unread || ''}</a><a class="desktop" href="#mine">${esc(identity)}</a><button id="out" aria-label="退出登录">${icon('logout')}</button>`
+        : '<a href="#login">登录</a>'
+    const publicPage = !logged && ['apply', 'simulator'].includes(p)
+    const content = `<div class="${staff ? 'work' : 'student'}"><div class="topbar">${staff ? `<button class="mobile" id="menu" aria-label="管理菜单" aria-expanded="false" aria-controls="navigation">${icon('menu')}</button>` : ''}<div class="site-label"><strong>${publicPage ? '<span class="pj-brand">' + icon('box') + '学生实践</span>' : esc(user.site?.name || 'DCMS')}</strong>${demo ? '<span class="badge">演示</span>' : user.cloudScene ? '<span class="badge">XData · 预发布</span>' : ''}</div><div class="grow"></div><button title="切换明暗" aria-label="切换明暗" id="mode">${icon('moon')}</button>${accountLinks}</div>
  <main><header class="heading"><h1>${esc(title)}</h1>${badge ? `<span class="access-badge">${badge}</span>` : ''}<span class="muted">${today()}</span></header><div id="page"><div class="loading">正在读取…</div></div></main>
- ${!staff && logged ? `<nav class="bottom">${nav(tabs, p)}</nav>` : ''}</div>`
+ ${!staff && logged && !applicant ? `<nav class="bottom">${nav(tabs, p)}</nav>` : ''}</div>`
     if (reuse) {
       // Leave the scroll container and its children mounted during every page refresh.
       app.querySelector('.work').outerHTML = content
@@ -235,7 +261,7 @@ async function draw() {
       saveRail()
       app.innerHTML = side + content
     }
-    document.title = title + ' · DCMS'
+    document.title = title + (publicPage ? ' · 学生实践' : ' · DCMS')
     app.querySelector('#mode').onclick = () => {
       localStorage.mode = localStorage.mode === 'dark' ? 'light' : 'dark'
       mode()
@@ -255,7 +281,8 @@ async function draw() {
       app.querySelector('#out').onclick = async () => {
         await api('/auth/logout', {})
         delete localStorage.token
-        location.hash = 'login'
+        if (location.hash === '#login') refresh()
+        else location.hash = 'login'
       }
     let el = document.querySelector('#page')
     el.innerHTML = ''
@@ -271,6 +298,8 @@ async function draw() {
     ) {
       await operating(p, el)
     } else await pages[p][2](p, el)
+    if (user.onboarding && user.role === 'student' && ['home', 'mine'].includes(p))
+      el.insertAdjacentHTML('afterbegin', '<a class="btn" href="#apply">新人培训 · 复习与项目群入口 →</a>')
     if (user.setupPassword && el.isConnected) {
       const notice = document.createElement('div')
       notice.className = 'toolbar'
@@ -314,4 +343,11 @@ window.addEventListener('hashchange', () => {
   draw()
 })
 window.addEventListener('reloadpage', draw)
+window.addEventListener('storage', (e) => {
+  // Drop contact images and roster details if another tab ends or switches the session.
+  if (e.key === 'token' && app.querySelector('.recruit')) {
+    document.querySelector('#page').replaceChildren()
+    draw()
+  }
+})
 draw()

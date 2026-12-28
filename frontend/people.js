@@ -100,6 +100,7 @@ async function profile(uid, legacy = false) {
   }
 }
 async function users(el) {
+  let managers = []
   let data = await api('/users')
 
   el.innerHTML = '<div class="panel"></div>'
@@ -107,7 +108,7 @@ async function users(el) {
     const panel = document.createElement('div')
     el.append(panel)
     el.firstChild.style.order = '1'
-    await accountTools(panel, data)
+    managers = await accountTools(panel, data)
   }
   const upd = (r, d) => api('/users/' + r.id, d)
   table(
@@ -118,7 +119,7 @@ async function users(el) {
       name: '姓名',
       username: '账号',
       status: '参与状态',
-      role: ['身份', (x) => roles[x.role] || '历史账号'],
+      role: ['身份', (x) => (x.role === 'admin' && managers.includes(x.id) ? '最高管理员' : x.role === 'applicant' && x.onboarding ? '报名新人' : roles[x.role] || '历史账号')],
       major: '专业',
       grade: '年级',
       contact: '联系方式',
@@ -126,10 +127,12 @@ async function users(el) {
       referrer: '推荐人',
     },
     (r) =>
-      btn('profile', '档案') +
-      (can('manage') && r.id !== user.id
-        ? btn('edit', '修改') + btn('msg', '私信') + btn('role', '身份')
-        : ''),
+      r.role === 'applicant' && r.onboarding
+        ? '<a href="#recruit">前往报名与培训</a>'
+        : btn('profile', '档案') +
+          (can('manage') && r.id !== user.id
+            ? managers.includes(r.id) ? btn('msg', '私信') : btn('edit', '修改') + btn('msg', '私信') + btn('role', '身份')
+            : ''),
     async (a, r) => {
       if (a === 'profile') return profile(r.id)
       if (a === 'edit')
@@ -325,7 +328,7 @@ export async function render(page, el) {
   }
   if (page === 'mine' && user.fieldSite && user.role !== 'student') {
     el.innerHTML = `<section class="panel stack"><h2>${esc(user.name)} · ${roles[user.role]}</h2>
-    <small>${user.readOnly ? '可查看全部管理模块，不能修改业务数据。' : can('manage') ? '原始管理员，可维护账号和业务数据。' : can('plan') ? '已授权安排班次与分派任务。' : '可查看班次和申请，排班由指定领班负责。'}</small>
+    <small>${user.readOnly ? (can('cloud_sync') ? '可同步云端数据、查看河南现场新人记录、补录和更正新人姓名。其他业务仅可查看。' : '可查看全部管理模块，不能修改业务数据。') : can('manage') ? '最高管理员，可维护账号和业务数据。' : can('plan') ? '已授权安排班次与分派任务。' : '可查看班次和申请，排班由指定领班负责。'}</small>
     <button>修改个人密码</button><a href="#notifications">消息中心 →</a></section>`
     el.querySelector('button').onclick = changePassword
     return

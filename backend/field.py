@@ -319,7 +319,7 @@ def board(
 @router.post("/sync")
 def sync(c=Depends(ctx), file: UploadFile | None = None):
     if not c.can("manage"):
-        fail("仅原始 admin 可同步源排班表", 403)
+        fail("仅最高管理员 可同步源排班表", 403)
     if os.getenv("RAILWAY_PUBLIC_DOMAIN") and file is None:
         fail("请先选择要同步的 .xlsx 排班表")
     return sync_source(c, file)

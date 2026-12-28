@@ -19,6 +19,7 @@ from .core import (
 from .training import version
 from .analytics import summary
 from .integrations import Feishu, explain
+from .newcomers import NameEntry, record_name
 
 router = APIRouter()
 
@@ -30,6 +31,11 @@ def roster(start: date | None = None, end: date | None = None, c=Depends(ctx)):
     require(c, "roster")
     require(c, "xdata")
     return profiles(c, start, end)
+
+
+@router.post("/roster/newcomer")
+def newcomer(entry: NameEntry, c=Depends(ctx)):
+    return record_name(c, entry)
 
 
 @router.post("/knowledge/preview")

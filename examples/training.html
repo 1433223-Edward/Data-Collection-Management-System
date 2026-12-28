@@ -3,10 +3,241 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>洛阳 · 触觉数据采集兼职与入门练习</title>
+<title>学生实践 · 触觉数据采集与入门练习</title>
 <style>
+.cloud-filters[aria-busy='true'] {
+  opacity: 0.68;
+  cursor: progress;
+}
+.cloud-filters .conditions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 168px), 1fr));
+  gap: 10px;
+  align-items: center;
+}
+.cloud-filters .pick-trigger {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  text-align: left;
+  align-items: center;
+  padding: 10px 12px;
+  font-weight: 400;
+}
+.cloud-filters .pick-trigger b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  text-align: right;
+  font-weight: 500;
+}
+.pick-trigger i {
+  color: var(--muted);
+  font-style: normal;
+  line-height: 1;
+  transform: translateY(-2px);
+}
+.cloud-filters .picked,
+.picked-summary button {
+  background: var(--light);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--line));
+}
+.cloud-filters .picked b {
+  color: var(--accent);
+  font-weight: 600;
+}
+.picked-summary button {
+  padding: 4px 10px;
+  font-size: 13px;
+  display: flex;
+  gap: 6px;
+  max-width: min(100%, 320px);
+}
+.picked-summary span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cloud-note {
+  padding: 12px;
+  background: var(--light);
+  border-radius: 8px;
+}
+.pick-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.pick-list input[type='search'] {
+  width: 100%;
+}
+.pick-rows {
+  max-height: min(43dvh, 400px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.pick-rows label {
+  display: grid;
+  grid-template-columns: 24px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  color: var(--text);
+  font-size: 14px;
+  cursor: pointer;
+}
+.pick-rows label + label {
+  border-top: 1px solid var(--line);
+}
+.pick-rows label:has(input:checked),
+.pick-rows label:hover {
+  background: var(--light);
+}
+.pick-rows small {
+  max-width: 170px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 620px) {
+  .cloud-filters .conditions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cloud-filters .pick-trigger {
+    font-size: 13px;
+    padding: 8px;
+    gap: 4px;
+  }
+  .cloud-filters .toolbar > strong {
+    width: 100%;
+  }
+  .cloud-filters input[type='date'] {
+    flex: 1;
+    min-width: 105px;
+    padding: 6px;
+  }
+  .pick-rows label {
+    padding: 10px 6px;
+    gap: 6px;
+  }
+  .pick-rows small {
+    max-width: 97px;
+  }
+  .pick-list .toolbar {
+    gap: 6px;
+  }
+  .pick-list button {
+    padding: 7px 9px;
+  }
+}
+.cloud-readonly [data-export] {
+  display: none;
+}
 * {
   box-sizing: border-box;
+}
+.cloud-login,
+.cloud-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 32px;
+}
+.cloud-login > div {
+  padding: clamp(4px, 2vw, 24px);
+}
+.cloud-login aside,
+.cloud-export {
+  background: var(--light);
+  border-radius: 12px;
+  padding: 22px;
+}
+.cloud-login aside {
+  align-content: center;
+}
+.cloud-login aside p {
+  color: var(--muted);
+  margin-top: 4px;
+}
+.cloud-login aside b,
+.cloud-label,
+#periods button.active {
+  color: var(--accent);
+  font-weight: 650;
+}
+.cloud-fields {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(140px, 0.7fr);
+  align-items: end;
+  gap: 14px;
+}
+.cloud-fields label,
+.cloud-login label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.cloud-fields input,
+.cloud-fields select {
+  width: 100%;
+  height: 40px;
+}
+.cloud-fields button {
+  min-height: 40px;
+}
+#periods .active {
+  background: var(--light);
+  border-color: var(--accent);
+}
+.cloud-error {
+  color: #bf4936;
+  overflow-wrap: anywhere;
+}
+.dark .cloud-error {
+  color: #ffa392;
+}
+.cloud-ops [role='status'] {
+  overflow-wrap: anywhere;
+}
+.cloud-error:empty,
+.cloud-ops [role='status']:empty {
+  display: none;
+}
+#xd-workspace,
+#stored,
+#report,
+.cloud-ops,
+.cloud-login {
+  min-width: 0;
+}
+@media (max-width: 1050px) {
+  .cloud-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .cloud-login {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  .cloud-export {
+    padding: 14px;
+  }
+}
+@media (max-width: 540px) {
+  .cloud-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cloud-ops header {
+    flex-wrap: wrap;
+  }
+  .cloud-ops header .toolbar {
+    max-width: 100%;
+  }
+  .cloud-mode .btn {
+    font-size: 13px;
+  }
 }
 :root {
   --accent: #007d70;
@@ -296,6 +527,8 @@ dialog section .stack {
 }
 .rail {
   background: #122736;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
   color: #bfd0db;
   position: fixed;
   inset: 0 auto 0 0;
@@ -317,6 +550,7 @@ dialog section .stack {
 .rail .brand {
   padding: 0 10px 23px;
   color: white;
+  font-size: 18px;
 }
 .brand svg,
 .brand img {
@@ -382,6 +616,15 @@ dialog section .stack {
 }
 .topbar button {
   padding: 8px;
+}
+.site-label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.rail-shade {
+  display: none;
 }
 .avatar {
   display: inline-grid;
@@ -460,6 +703,35 @@ main {
 .sign input,
 .sign button {
   padding: 11px;
+}
+.account-options > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  border-radius: 10px;
+  background: var(--bg);
+  padding: 16px;
+}
+.account-options small {
+  flex: 1;
+}
+.account-roles summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+.account-roles .rowitem {
+  display: block;
+}
+.member-list {
+  max-height: 52vh;
+  overflow: auto;
+}
+.member-list .toolbar {
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--line);
+  justify-content: space-between;
+  overflow-wrap: anywhere;
 }
 .welcome {
   padding: 26px;
@@ -541,16 +813,73 @@ main {
     grid-template-columns: 1fr 1fr;
   }
 }
-@media (max-width: 900px) {
+@media (max-width: 900px), (pointer: coarse) and (max-width: 1024px) {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    scroll-padding-block: 76px calc(90px + env(safe-area-inset-bottom));
+  }
+  html:has(.rail.open, dialog[open]) {
+    overflow: hidden;
+  }
+  #app {
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  }
   .work {
     margin: 0;
   }
   .rail {
+    visibility: hidden;
+    width: min(88vw, calc(276px + env(safe-area-inset-left)));
+    padding: env(safe-area-inset-top) 12px calc(12px + env(safe-area-inset-bottom))
+      calc(12px + env(safe-area-inset-left));
+    scroll-padding-top: 76px;
+  }
+  .rail .brand {
     display: none;
   }
   .rail.open {
-    display: flex;
-    box-shadow: 0 0 0 100vw #0006;
+    visibility: visible;
+  }
+  .rail.open + .rail-shade {
+    display: block;
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+    transition: none;
+    background: #081a2f80;
+    z-index: 8;
+    touch-action: none;
+  }
+  .rail-user {
+    position: sticky;
+    top: env(safe-area-inset-top);
+    background: #122736;
+    border-bottom: 1px solid #ffffff30;
+    align-items: center;
+    gap: 6px;
+    padding-block: 6px;
+  }
+  .rail-user a {
+    flex: 1;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    padding: 6px 10px;
+    color: white;
+  }
+  .rail-user small {
+    display: block;
+    color: #bfd0db;
+  }
+  .rail-user button {
+    background: transparent;
+    border: none;
+    font-size: 22px;
+    transition: none;
   }
   .mobile {
     display: flex;
@@ -559,7 +888,13 @@ main {
     display: none;
   }
   .topbar {
-    gap: 8px;
+    gap: 6px;
+    padding: calc(8px + env(safe-area-inset-top)) 12px 8px;
+  }
+  .work .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 6;
   }
   .topbar strong {
     overflow: hidden;
@@ -568,6 +903,63 @@ main {
   }
   .student .scroll {
     max-width: 100%;
+  }
+  .student .bottom {
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  }
+  .student main {
+    padding-bottom: calc(90px + env(safe-area-inset-bottom));
+  }
+  .sign {
+    padding-block: calc(14px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-bottom));
+  }
+  dialog {
+    max-width: calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 20px);
+    max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);
+    scroll-padding-block: 70px 24px;
+    overscroll-behavior: contain;
+  }
+  dialog > header {
+    flex-wrap: nowrap;
+    padding: 6px 12px;
+    overflow-wrap: anywhere;
+  }
+  dialog > header button {
+    flex: none;
+  }
+  button,
+  .btn,
+  select,
+  input:not([type='checkbox'], [type='radio'], [type='hidden']),
+  .rail a,
+  .topbar a {
+    min-height: 44px;
+  }
+  .topbar button,
+  .rail-user button,
+  dialog > header button,
+  .topbar a[href='#notifications'] {
+    min-width: 44px;
+    flex-shrink: 0;
+  }
+  .topbar a[href='#notifications'] {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+    transition-property: border-color, background-color;
+  }
+  input[type='date']::-webkit-date-and-time-value {
+    text-align: left;
+    margin: 0;
+  }
+  .scroll,
+  .device-sheet {
+    overscroll-behavior-x: contain;
   }
 }
 @media (max-width: 600px) {
@@ -605,20 +997,10 @@ main {
     display: none;
   }
   .sign {
-    padding: 12px;
+    padding-inline: 12px;
   }
   .sign > .panel {
     padding: 22px;
-  }
-  input,
-  textarea,
-  select {
-    font-size: 16px;
-    max-width: 100%;
-  }
-  button,
-  .btn {
-    min-height: 40px;
   }
   td,
   th {
@@ -634,10 +1016,1486 @@ main {
     display: none;
   }
   .topbar {
-    padding: 10px 14px;
+    padding-inline: 8px;
+    gap: 4px;
+  }
+  .site-label {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+  }
+  .site-label strong {
+    max-width: 100%;
+  }
+  .site-label .badge {
+    white-space: nowrap;
+    font-size: 11px;
+    padding: 0 5px;
+  }
+  .toolbar input[type='date'] {
+    flex: 1 1 132px;
+    padding-inline: 5px;
   }
   dialog section {
     padding: 14px;
+  }
+}
+@media (max-height: 480px) and (max-width: 1024px) {
+  .work .topbar {
+    position: static;
+  }
+  .student .bottom a {
+    flex-direction: row;
+    gap: 6px;
+  }
+  .student .bottom {
+    padding-block: 0 env(safe-area-inset-bottom);
+  }
+}
+.roster-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  padding: 16px 18px;
+  background: var(--light);
+  border-radius: 10px;
+}
+.roster-stats strong {
+  display: block;
+  font-size: clamp(17px, 2vw, 23px);
+  line-height: 1.5;
+}
+.newcomer-list {
+  max-height: 390px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.newcomer-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  padding: 10px 14px;
+  overflow-wrap: anywhere;
+}
+.newcomer-item + .newcomer-item {
+  border-top: 1px solid var(--line);
+}
+.newcomer-item summary {
+  cursor: pointer;
+  padding: 7px 0;
+  line-height: 1.7;
+  color: var(--accent);
+}
+.newcomer-item summary span {
+  display: inline-block;
+  color: var(--muted);
+  margin: 0 8px;
+  font-size: 13px;
+}
+.newcomer-item .toolbar {
+  padding: 6px 0;
+  font-size: 13px;
+}
+@media (max-width: 640px) {
+  .newcomer-item summary span, .newcomer-item summary small {
+    display: block;
+    margin: 0;
+  }
+  .newcomer-item .toolbar {
+    display: grid;
+    gap: 4px;
+  }
+}
+.roster-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(174px, 100%), 1fr));
+  gap: 10px;
+}
+.roster-row {
+  justify-content: space-between;
+  text-align: left;
+  padding: 13px 14px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border-radius: 10px;
+}
+.roster-row b {
+  font-size: 16px;
+  letter-spacing: 0.06em;
+}
+.roster-row span {
+  font-size: 21px;
+  line-height: 1;
+  color: var(--accent);
+}
+.roster-row:hover {
+  background: var(--light);
+}
+.roster-row small {
+  margin-left: auto;
+  font-size: 11px;
+}
+.roster-list .empty {
+  grid-column: 1/-1;
+}
+.dossier [data-readout] .roster-stats {
+  padding: 8px 0;
+  background: transparent;
+}
+.dossier [data-readout] strong {
+  font-size: 16px;
+}
+.dossier [data-readout] {
+  padding: 14px 16px;
+}
+.dossier .roster-stats strong {
+  font-size: clamp(16px, 2vw, 20px);
+}
+dialog.dossier {
+  width: min(940px, 95vw);
+}
+.dossier section header {
+  position: static;
+  padding: 0;
+  border: 0;
+}
+.dossier .dossier-note {
+  padding: 0;
+}
+.dossier .dossier-note button {
+  font-size: 14px;
+  border: 1px solid var(--line);
+}
+.dossier .dossier-note button:enabled {
+  color: white;
+  background: var(--accent);
+}
+.dossier-ratios,
+.dossier-pay {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.dossier-ratios .bar {
+  margin: 8px 0;
+}
+.dossier-ratios b {
+  color: var(--accent);
+}
+.dossier-pay {
+  border-radius: 12px;
+  padding: 16px 18px;
+  grid-template-columns: 1fr 1fr 2fr;
+  background: #12353d;
+  color: white;
+  align-items: center;
+}
+.dossier-pay strong {
+  display: block;
+  font-size: 21px;
+  overflow-wrap: anywhere;
+}
+.dossier-pay small {
+  display: block;
+  color: #b6eddf;
+}
+.dossier-note textarea {
+  width: 100%;
+  margin-top: 8px;
+  min-height: 62px;
+  resize: vertical;
+}
+.dossier-note small {
+  flex: 1 1 120px;
+}
+@media (max-width: 720px) {
+  .dossier-ratios,
+  .dossier-pay {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .dossier-pay > div:last-child {
+    grid-column: 1 / -1;
+  }
+  .dossier-ratios header {
+    gap: 4px;
+  }
+}
+.roster-review {
+  display: flex;
+  height: 14px;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.roster-dot {
+  display: inline-block;
+  height: 9px;
+  width: 9px;
+  margin-right: 6px;
+  border-radius: 50%;
+}
+.roster-rank > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+.roster-rank b {
+  white-space: nowrap;
+}
+.roster-rank small {
+  font-size: 12px;
+}
+details .roster-rank {
+  margin-top: 12px;
+}
+.roster-chart {
+  display: flex;
+  overflow: auto;
+  position: relative;
+  gap: 3px;
+  min-width: 0;
+  padding-bottom: 4px;
+  background: repeating-linear-gradient(transparent 0 39px, var(--line) 39px 40px) 0 0/100% 120px
+    no-repeat;
+}
+.roster-chart button {
+  display: flex;
+  flex-direction: column;
+  background: transparent;
+  padding: 0 2px 4px;
+  flex: 1 0 45px;
+  border: 1px solid transparent;
+}
+.roster-chart button[aria-pressed='true'],
+.roster-chart button:hover {
+  background: var(--light);
+  border-color: var(--accent);
+}
+.roster-chart small {
+  font-size: 12px;
+}
+.roster-track {
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  height: 119px;
+  width: 100%;
+  gap: 2px;
+}
+.roster-track i {
+  background: var(--gold);
+  border-radius: 3px 3px 0 0;
+  width: 26%;
+  max-width: 18px;
+}
+.roster-track i:nth-child(2) {
+  background: var(--blue);
+}
+.roster-track i:nth-child(3) {
+  background: var(--accent);
+}
+@media (max-width: 650px) {
+  .roster-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .roster-row {
+    padding: 10px;
+    flex-wrap: wrap;
+    row-gap: 1px;
+  }
+  .roster-row small {
+    order: 3;
+    flex-basis: 100%;
+  }
+  .roster-stats {
+    grid-template-columns: 1fr 1fr;
+    padding: 12px;
+  }
+  .roster form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 14px minmax(0, 1fr);
+    width: 100%;
+    gap: 5px;
+  }
+  .roster form input {
+    padding: 6px 3px;
+    width: 100%;
+  }
+  .roster form button:last-child {
+    grid-column: 3;
+  }
+}
+
+/* Shared sign-in, loading and keyboard states. Keep field layouts and print views intact. */
+@media screen {
+  .sign {
+    background:
+      radial-gradient(ellipse at 16% 0%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 64%),
+      radial-gradient(color-mix(in srgb, var(--muted) 18%, transparent) 0.85px, transparent 1px) 0 0 / 22px 22px,
+      var(--bg);
+  }
+  .sign > .panel {
+    min-width: 0;
+    border-top: 4px solid var(--accent);
+    box-shadow: 0 22px 56px #09293314;
+  }
+  .sign .brand { padding-bottom: 18px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+  .sign :is(input, button) { min-height: 44px; }
+  .rail a.active { box-shadow: inset 3px 0 0 #75edcf; }
+  :where(.rail, .sign, main, dialog) :is(a, button, summary, [tabindex="0"]):focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 3px;
+  }
+  .rail a:focus-visible { outline-color: #82f1da; outline-offset: -2px; }
+  .metric strong, th, td { font-variant-numeric: tabular-nums; }
+  #app > .loading:only-child, #page > .loading:only-child {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-height: 32vh;
+  }
+  #app > .loading:only-child::before, #page > .loading:only-child::before {
+    content: "";
+    flex: 0 0 18px;
+    height: 18px;
+    border: 2px solid var(--line);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+  }
+}
+@media screen and (max-width: 600px) {
+  .sign input { font-size: 16px; }
+  .sign > .panel { padding: clamp(16px, 5vw, 22px); }
+  .sign small { line-height: 1.65; }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  #app > .loading:only-child::before, #page > .loading:only-child::before {
+    animation: dcms-loading 0.9s linear infinite;
+  }
+}
+@keyframes dcms-loading { to { transform: rotate(1turn); } }
+
+/* Student-facing overview and calculator. Keep the staff workspace unchanged. */
+.pj-brand,
+.pj-promises span,
+.pj-label,
+.pj-calc-link,
+.sp-tip h3 {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+.pj-brand {
+  font-size: 16px;
+  line-height: 1;
+  display: flex;
+}
+.pj-brand svg {
+  color: var(--accent);
+  width: 23px;
+  height: 23px;
+}
+.student:has(.pj-page, .sp-calc) {
+  max-width: 1136px;
+}
+.student:has(.pj-page, .sp-calc) main {
+  padding-top: 6px;
+}
+.student:has(.pj-page, .sp-calc) .topbar {
+  padding-block: 15px;
+}
+.student:has(.pj-page, .sp-calc) .topbar a {
+  font-size: 14px;
+  font-weight: 600;
+}
+.student:has(.pj-page, .sp-calc) .heading,
+.work:has(.sp-calc) .heading {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.pj-page,
+.sp-calc {
+  --sp-green: #077462;
+  --sp-lime: #b2f4c3;
+  --sp-copy: #405769;
+  --sp-muted: #536a77;
+  --sp-padding: clamp(18px, 2.4vw, 28px);
+  width: 100%;
+  font-size: 15px;
+  line-height: 1.75;
+  letter-spacing: 0.005em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.dark :is(.pj-page, .sp-calc) {
+  --sp-copy: #c2d4de;
+  --sp-muted: #a8c0cb;
+  --sp-green: #6de2bd;
+}
+.sp-sheet,
+.sp-receipt {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 20px;
+  padding: var(--sp-padding);
+  min-width: 0;
+  box-shadow: 0 5px 16px #10384305;
+}
+.sp-icon {
+  width: 21px;
+  height: 21px;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+:is(.pj-page, .sp-calc) :is(h2, h3) {
+  line-height: 1.45;
+  letter-spacing: -0.02em;
+}
+:is(.pj-page, .sp-calc) h2 {
+  font-size: 21px;
+}
+:is(.pj-page, .sp-calc) h3 {
+  font-size: 16px;
+}
+:is(.pj-page, .sp-calc) p {
+  color: var(--sp-copy);
+  margin: 9px 0 0;
+}
+:is(.pj-page, .sp-calc) hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 21px 0;
+}
+:is(.pj-page, .sp-calc) small {
+  color: var(--sp-muted);
+}
+:is(.pj-page, .sp-calc) button {
+  touch-action: manipulation;
+  min-height: 44px;
+}
+:is(.pj-page, .sp-calc) button:focus-visible,
+:is(.pj-page, .sp-calc) a:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+:is(.pj-page, .sp-calc) [hidden] {
+  display: none !important;
+}
+:is(.pj-page, .sp-calc) details {
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+}
+:is(.pj-page, .sp-calc) summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 44px;
+  padding: 14px 0 0;
+  color: var(--sp-green);
+  font-size: 14px;
+  font-weight: 600;
+}
+:is(.pj-page, .sp-calc) summary::-webkit-details-marker {
+  display: none;
+}
+:is(.pj-page, .sp-calc) summary::after {
+  content: '+';
+  font:
+    22px/1 'Segoe UI',
+    sans-serif;
+}
+:is(.pj-page, .sp-calc) details[open] summary::after {
+  content: '−';
+}
+.pj-page {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1.85fr) minmax(328px, 1fr);
+  align-items: start;
+}
+.pj-hero,
+.sp-payhead {
+  color: #fff;
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 85% 15%, #0b6964, transparent 57%), linear-gradient(118deg, #102f39, #0b494b);
+  overflow: hidden;
+}
+.pj-hero {
+  grid-column: 1/-1;
+  border-radius: 24px;
+  padding: clamp(25px, 3.6vw, 46px);
+}
+.pj-hero-content {
+  width: 59%;
+  max-width: 585px;
+}
+.pj-art {
+  position: absolute;
+  inset: 0 1.4% 0 auto;
+  width: 42%;
+  background: url('practice.svg') center / contain no-repeat;
+  z-index: -1;
+}
+.pj-label {
+  color: #9eecd1;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+}
+.pj-label i {
+  background: #93f5bc;
+  width: 8px;
+  height: 8px;
+  border-radius: 100%;
+  box-shadow: 0 0 0 4px #9bffd217;
+  margin-left: 4px;
+}
+.pj-hero h2 {
+  font-size: clamp(30px, 4.2vw, 44px);
+  letter-spacing: 0.015em;
+  margin: 8px 0 10px;
+  line-height: 1.3;
+}
+.pj-hero p {
+  color: #d7f0ed;
+  font-size: 16px;
+  margin: 0;
+}
+.pj-promises {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 24px;
+  row-gap: 6px;
+  color: #f1fffb;
+  margin-top: 22px;
+  font-weight: 550;
+}
+.pj-promises .sp-icon {
+  color: #9eebcf;
+}
+.pj-join {
+  grid-area: 2 / 2 / span 4 / 3;
+  position: sticky;
+  top: 16px;
+}
+.pj-periods {
+  margin: 17px 0 10px;
+  display: grid;
+  gap: 11px;
+}
+.pj-periods div {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.pj-periods span {
+  color: var(--sp-green);
+  background: var(--light);
+  border-radius: 7px;
+  padding: 3px 9px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.pj-join .pj-note,
+.pj-disclaimer,
+.pj-login {
+  font-size: 13px;
+  color: var(--sp-muted);
+}
+.pj-steps {
+  list-style: none;
+  margin: 16px 0 20px;
+  padding: 0;
+  counter-reset: stage;
+}
+.pj-steps li {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  color: var(--sp-copy);
+  font-size: 14px;
+  line-height: 24px;
+  padding-bottom: 15px;
+}
+.pj-steps li:last-child {
+  padding-bottom: 0;
+}
+.pj-steps li::before {
+  counter-increment: stage;
+  content: counter(stage);
+  width: 23px;
+  height: 23px;
+  flex: none;
+  border-radius: 50%;
+  color: var(--sp-green);
+  background: var(--light);
+  font-weight: 700;
+  text-align: center;
+  font-size: 13px;
+}
+.pj-steps li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 11px;
+  top: 26px;
+  bottom: 3px;
+  border-left: 1px dashed var(--line);
+}
+.pj-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pj-actions :is(button, .btn) {
+  min-height: 48px;
+  border-radius: 11px;
+  font-weight: 650;
+}
+.pj-actions .btn {
+  color: var(--sp-green);
+  background: var(--light);
+  border-color: transparent;
+}
+.pj-actions .btn:hover {
+  border-color: var(--accent);
+}
+.pj-actions .primary {
+  background: #007560;
+}
+.pj-actions .primary:hover {
+  background: #005d50;
+}
+.pj-login {
+  text-align: center;
+  display: block;
+  margin-top: 11px;
+  color: var(--sp-green);
+}
+.pj-notes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin: 22px 0 0;
+}
+.pj-notes > div {
+  display: flex;
+  gap: 12px;
+}
+.pj-notes svg {
+  margin-top: 1px;
+  color: var(--sp-green);
+}
+.pj-notes p {
+  font-size: 14px;
+  margin-top: 5px;
+}
+.pj-copy {
+  white-space: pre-line;
+}
+.pj-shifts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 18px 0;
+}
+.pj-shifts > div {
+  padding: 14px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg) 78%, var(--surface));
+}
+.pj-shifts > div > :is(b, div) {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.pj-shifts > div > div {
+  justify-content: space-between;
+  color: var(--sp-muted);
+  font-size: 13px;
+  margin-top: 5px;
+}
+.pj-shifts small {
+  margin-left: auto;
+  font-weight: 500;
+}
+.pj-shifts time {
+  display: block;
+  font-weight: 700;
+  font-size: clamp(15px, 1.6vw, 18px);
+  margin: 5px 0;
+  white-space: nowrap;
+}
+.pj-shifts .sp-icon,
+.pj-shifts > div > div b {
+  color: var(--sp-green);
+}
+.pj-shifts > div:nth-child(2) svg {
+  color: #cb801c;
+}
+.pj-shifts > div:nth-child(3) svg {
+  color: var(--blue);
+}
+.pj-schedule h3 {
+  margin-top: 22px;
+}
+.pj-example-top,
+.sp-title,
+.sp-cap,
+.sp-field,
+.sp-scale,
+.sp-prices section div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.pj-example-top {
+  flex-wrap: wrap;
+}
+.sp-switch,
+.sp-method {
+  display: flex;
+  border-radius: 11px;
+  padding: 4px;
+  background: var(--bg);
+  gap: 4px;
+}
+.sp-switch button,
+.sp-method button {
+  flex: 1 1 auto;
+  color: var(--sp-muted);
+  font-size: 14px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  padding: 5px 12px;
+  white-space: nowrap;
+}
+.sp-switch button[aria-pressed='true'],
+.sp-method button[aria-pressed='true'] {
+  color: var(--sp-green);
+  background: var(--surface);
+  border-color: var(--line);
+  box-shadow: 0 2px 6px #0733350c;
+  font-weight: 650;
+}
+.pj-numbers {
+  border-radius: 15px;
+  background: var(--light);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 16px;
+  padding: 16px 20px;
+}
+.pj-numbers div + div {
+  padding-left: 20px;
+  border-left: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.pj-numbers b {
+  color: var(--sp-green);
+  display: block;
+  font-size: 28px;
+  line-height: 1.45;
+}
+.pj-calc-link {
+  background: var(--light);
+  color: var(--sp-green);
+  border-radius: 12px;
+  padding: 12px 15px;
+  margin-top: 18px;
+  font-size: 14px;
+  width: 100%;
+  font-weight: 650;
+}
+.pj-calc-link .sp-icon:last-child {
+  margin-left: auto;
+}
+.pj-advice ul {
+  list-style: none;
+  margin: 12px 0;
+  padding: 0;
+}
+.pj-advice li {
+  margin-block: 8px;
+  padding-left: 19px;
+  position: relative;
+  color: var(--sp-copy);
+}
+.pj-advice li::before {
+  content: '';
+  border-radius: 5px;
+  background: var(--accent);
+  width: 6px;
+  height: 6px;
+  position: absolute;
+  left: 0;
+  top: 11px;
+}
+.pj-advice li b {
+  color: var(--text);
+}
+.pj-page .pj-disclaimer {
+  grid-column: 1/-1;
+  margin: 0 auto;
+  text-align: center;
+}
+.sp-strip {
+  display: flex;
+  gap: 3px;
+  height: 10px;
+  margin-block: 18px;
+  background: var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.sp-fixed {
+  background: #198a78;
+}
+.sp-upload {
+  background: #f5ac42;
+}
+.sp-good {
+  background: #5e8ed8;
+}
+.sp-parts {
+  display: grid;
+  gap: 11px;
+}
+.sp-parts div,
+.sp-parts span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sp-parts div {
+  justify-content: space-between;
+}
+.sp-parts i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.sp-parts b {
+  font-size: 17px;
+}
+.pj-sample .sp-parts {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.pj-sample .sp-parts div {
+  align-items: start;
+  flex-direction: column;
+  gap: 0;
+}
+.pj-sample .sp-parts span {
+  font-size: 14px;
+  color: var(--sp-copy);
+  gap: 6px;
+}
+.sp-guide {
+  color: var(--sp-copy);
+  font-size: 14px;
+}
+.sp-prices {
+  display: grid;
+  gap: 14px;
+  margin-top: 12px;
+}
+.sp-prices section {
+  border-radius: 12px;
+  background: var(--bg);
+  padding: 14px;
+}
+.sp-prices section div {
+  margin-top: 5px;
+}
+.sp-prices section div b {
+  color: var(--sp-green);
+  font-weight: 600;
+}
+.sp-back {
+  display: inline-flex;
+  width: fit-content;
+  padding: 6px 0;
+  font-weight: 600;
+}
+.sp-title {
+  margin-bottom: 17px;
+}
+.sp-title h2 {
+  font-size: clamp(24px, 3.3vw, 30px);
+}
+.sp-title button {
+  border: none;
+  background: transparent;
+  font-size: 14px;
+  color: var(--sp-green);
+  padding-right: 3px;
+}
+.sp-title .sp-icon {
+  width: 17px;
+}
+.sp-grid {
+  display: grid;
+  grid-template-columns: 1.18fr 1fr;
+  gap: 22px;
+  align-items: start;
+}
+.sp-settings h3 {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 14px;
+  font-size: 17px;
+}
+.sp-settings h3 i {
+  background: var(--light);
+  color: var(--sp-green);
+  width: 26px;
+  height: 26px;
+  font: 700 14px/26px system-ui;
+  text-align: center;
+  border-radius: 50%;
+}
+.sp-kind {
+  margin: 13px 0 0;
+  gap: 15px;
+  font-size: 14px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  font-weight: 550;
+}
+.sp-kind select {
+  width: 100%;
+  padding: 11px;
+  font-size: 15px;
+  min-height: 48px;
+  border-radius: 10px;
+}
+.sp-field {
+  margin: 13px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.sp-input {
+  display: inline-flex;
+  align-items: center;
+  justify-content: end;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  flex: none;
+  padding-right: 11px;
+  gap: 4px;
+}
+.sp-input:focus-within {
+  border-color: var(--sp-green);
+  box-shadow: 0 0 0 3px var(--light);
+}
+.sp-input input {
+  border: 0;
+  background: none;
+  border-radius: 10px;
+  outline: none;
+  width: 82px;
+  padding: 6px 4px 6px 8px;
+  font-size: 19px;
+  font-weight: 700;
+  text-align: right;
+  min-height: 44px;
+  color: var(--sp-green);
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.sp-input input::-webkit-inner-spin-button,
+.sp-input input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.sp-input span {
+  font-size: 14px;
+  color: var(--sp-muted);
+}
+.sp-calc .sp-help,
+.sp-math,
+.sp-settings details p,
+.sp-admin {
+  font-size: 14px;
+  color: var(--sp-muted);
+}
+.sp-calc input[type='range'] {
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  height: 44px;
+  display: block;
+  margin: 6px 0 -5px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  --track: linear-gradient(90deg, var(--sp-green) var(--fill), var(--line) var(--fill));
+}
+.sp-calc input[type='range']::-webkit-slider-runnable-track {
+  height: 7px;
+  background: var(--track);
+  border-radius: 10px;
+}
+.sp-calc input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  height: 24px;
+  width: 24px;
+  border: 3px solid var(--surface);
+  border-radius: 50%;
+  background: var(--sp-green);
+  margin-top: -9px;
+  box-shadow: 0 1px 6px #12384947;
+}
+.sp-calc input[type='range']::-moz-range-track {
+  height: 7px;
+  background: var(--track);
+  border-radius: 10px;
+}
+.sp-calc input[type='range']::-moz-range-thumb {
+  height: 20px;
+  width: 20px;
+  border: 3px solid var(--surface);
+  border-radius: 50%;
+  background: var(--sp-green);
+  box-shadow: 0 1px 6px #12384947;
+}
+.sp-scale {
+  font-size: 13px;
+  color: var(--sp-muted);
+}
+.sp-method {
+  padding: 2px;
+  width: fit-content;
+  background: transparent;
+  border: 1px solid var(--line);
+}
+.sp-method button {
+  font-size: 13px;
+  min-height: 39px;
+  padding: 6px 10px;
+}
+.sp-method button[aria-pressed='true'] {
+  background: var(--light);
+  box-shadow: none;
+  border-color: transparent;
+}
+.sp-side {
+  position: sticky;
+  top: 16px;
+  min-width: 0;
+}
+.sp-receipt {
+  padding: 0;
+  overflow: hidden;
+}
+.sp-payhead {
+  padding: 23px var(--sp-padding) 26px;
+}
+.sp-payhead::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  right: -128px;
+  top: -38px;
+  border-radius: 50%;
+  height: 254px;
+  width: 254px;
+  background: repeating-radial-gradient(ellipse, transparent 0px 10px, #d2f9d219 11px 12px);
+}
+.sp-cap {
+  font-size: 14px;
+  color: #dbf6ed;
+  flex-wrap: wrap;
+}
+.sp-cap span + span {
+  background: #07333e95;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.sp-payhead strong {
+  display: block;
+  font:
+    700 clamp(40px, 5vw, 54px) / 1.25 'Segoe UI',
+    sans-serif;
+  letter-spacing: -0.04em;
+  margin: 12px 0 6px;
+  color: #fff;
+}
+.sp-payhead [data-average] {
+  color: #b1f4d4;
+  font-weight: 500;
+  font-size: 14px;
+}
+.sp-receipt-main {
+  padding: var(--sp-padding);
+}
+.sp-receipt-main [data-message] {
+  color: #963417;
+  border-radius: 10px;
+  background: #fff1e5;
+  padding: 15px;
+}
+.sp-math {
+  padding-top: 15px;
+  margin-top: 15px;
+  border-top: 1px dashed var(--line);
+}
+.sp-tip {
+  padding: 18px 20px;
+  background: var(--light);
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, transparent);
+  border-radius: 16px;
+  margin: 16px 0;
+}
+.sp-tip b,
+.sp-tip h3 {
+  color: var(--sp-green);
+}
+.sp-tip p {
+  margin: 5px 0 0;
+  font-size: 14px;
+}
+.sp-calc details.sp-details {
+  padding-block: 9px;
+  border-radius: 14px;
+}
+.sp-calc details.sp-details summary {
+  padding: 0;
+  font-size: 15px;
+}
+.sp-details .sp-guide {
+  padding-bottom: 12px;
+}
+.sp-detail-list {
+  margin-block: 16px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 14px;
+  color: var(--sp-copy);
+}
+.sp-detail-list ul {
+  padding-left: 20px;
+  margin: 8px 0 0;
+}
+.sp-detail-list li + li {
+  margin-top: 12px;
+}
+.sp-detail-list b {
+  color: var(--text);
+}
+.sp-mobile-total {
+  display: none;
+}
+.sp-mobile-total [data-mobile-warning]:empty {
+  display: none;
+}
+.sp-mobile-total [data-mobile-warning] {
+  color: #ffdc9d;
+  flex-basis: 100%;
+}
+.sp-calc[aria-busy='true'] :is(.sp-receipt, .sp-tip, .sp-mobile-total) {
+  opacity: 0.7;
+}
+.student:has(.pj-page, .sp-calc) .site-label {
+  display: flex;
+  flex-direction: row;
+  gap: 10px;
+  align-items: center;
+}
+.pj-hero p,
+.sp-calc .sp-help {
+  text-wrap: pretty;
+}
+@media (min-width: 950px) {
+  .sp-details .sp-prices {
+    grid-template-columns: 0.91fr 1fr 1.1fr;
+  }
+}
+@media (max-width: 970px) {
+  .pj-page {
+    grid-template-columns: minmax(0, 1fr) minmax(295px, 0.55fr);
+    gap: 15px;
+  }
+  .pj-shifts > div {
+    padding: 10px;
+  }
+  .pj-shifts > div > div {
+    font-size: 12px;
+    gap: 3px;
+  }
+  .pj-hero-content {
+    width: 62%;
+  }
+  .pj-art {
+    width: 38%;
+    right: 0;
+  }
+}
+@media (max-width: 850px) {
+  .pj-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pj-join {
+    position: static;
+    grid-area: auto;
+  }
+  .pj-join h3,
+  .pj-join hr,
+  .pj-join .pj-steps {
+    display: none;
+  }
+  .pj-move-steps h3 {
+    margin-block: 12px;
+  }
+  .pj-actions {
+    display: grid;
+    grid-template-columns: 0.85fr 1.25fr;
+    align-items: center;
+    z-index: 4;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+    box-shadow: 0 -3px 20px #102f3910;
+  }
+  .pj-actions .btn {
+    order: -1;
+  }
+  .pj-actions:has(p) {
+    display: flex;
+    position: static;
+    box-shadow: none;
+    padding: 0;
+    margin-top: 12px;
+  }
+  .pj-actions :is(button, .btn) {
+    padding-inline: 5px;
+    font-size: 15px;
+  }
+  .pj-join .pj-login {
+    margin: 10px auto 0;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+  }
+  .student:has(.pj-page) main {
+    padding-bottom: calc(100px + env(safe-area-inset-bottom));
+  }
+  .sp-grid {
+    gap: 14px;
+  }
+  .sp-calc,
+  .pj-page {
+    --sp-padding: 19px;
+  }
+}
+@media (max-width: 740px) {
+  .sp-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sp-side {
+    position: static;
+  }
+  .sp-mobile-total {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 60px;
+    background: #103d42;
+    color: #dafbf1;
+    border-radius: 13px;
+    margin-bottom: 12px;
+    padding: 9px 15px;
+    box-shadow: 0 4px 14px #112d3824;
+    font-size: 13px;
+    flex-wrap: wrap;
+  }
+  .sp-mobile-total b {
+    font-size: 22px;
+    color: #fff;
+    letter-spacing: -0.02em;
+  }
+  .sp-mobile-total [data-mobile-hour] {
+    color: var(--sp-lime);
+    font-size: 13px;
+    margin-left: auto;
+  }
+  .sp-calc input,
+  .sp-calc select {
+    scroll-margin-top: 95px;
+  }
+  .sp-title {
+    margin-bottom: 8px;
+  }
+  .sp-back {
+    padding-bottom: 0;
+  }
+  .pj-hero-content {
+    width: 100%;
+  }
+  .pj-hero {
+    padding: 22px;
+    border-radius: 18px;
+  }
+  .pj-label {
+    font-size: 12px;
+    letter-spacing: 0.04em;
+  }
+  .pj-hero h2 {
+    font-size: clamp(23px, 6.75vw, 30px);
+    margin: 9px 0 21px;
+  }
+  .pj-art {
+    top: -1px;
+    right: 1%;
+    width: min(33%, 172px);
+    height: 108px;
+  }
+  .pj-hero p {
+    font-size: 15px;
+  }
+  .pj-promises {
+    margin-top: 14px;
+    font-size: 14px;
+    column-gap: 15px;
+  }
+  .pj-promises span {
+    gap: 6px;
+  }
+  .pj-promises svg {
+    width: 18px;
+  }
+  .pj-page {
+    gap: 13px;
+  }
+  .pj-notes {
+    grid-template-columns: 1fr;
+    gap: 15px;
+    margin-top: 16px;
+  }
+  .pj-page h2:not(.pj-hero h2) {
+    font-size: 19px;
+  }
+  .pj-periods {
+    margin-top: 12px;
+    gap: 8px;
+  }
+  .pj-shifts {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .pj-shifts > div {
+    display: grid;
+    align-items: center;
+    grid-template-columns: 1fr 1.22fr;
+    padding: 12px 15px;
+    column-gap: 16px;
+  }
+  .pj-shifts > div > div {
+    margin: 0;
+    font-size: 13px;
+  }
+  .pj-shifts > div > b {
+    grid-area: 1/1;
+    font-size: 14px;
+  }
+  .pj-shifts time {
+    grid-area: 2/1;
+    margin: 0;
+    font-size: 15px;
+  }
+  .pj-shifts small {
+    margin-left: 1px;
+    font-size: 12px;
+  }
+  .pj-numbers {
+    padding: 12px;
+  }
+  .pj-numbers div + div {
+    padding-left: 12px;
+  }
+  .pj-numbers small,
+  .pj-sample .sp-parts span {
+    font-size: 12px;
+  }
+  .pj-numbers b {
+    font-size: 22px;
+  }
+  .pj-example-top .sp-switch {
+    width: 100%;
+  }
+}
+@media (max-width: 385px) {
+  .sp-calc,
+  .pj-page {
+    --sp-padding: 15px;
+  }
+  .pj-hero {
+    padding-inline: 16px;
+  }
+  .pj-label {
+    font-size: 11px;
+  }
+  .pj-promises,
+  .pj-actions :is(button, .btn) {
+    font-size: 13px;
+  }
+  .pj-shifts > div {
+    padding: 10px;
+    column-gap: 9px;
+  }
+  .pj-shifts > div > div {
+    font-size: 12px;
+  }
+  .sp-mobile-total {
+    gap: 6px;
+    padding-inline: 11px;
+  }
+  .sp-mobile-total b {
+    font-size: 19px;
+  }
+  .sp-mobile-total [data-mobile-hour] {
+    font-size: 12px;
+  }
+}
+@media (min-width: 851px) {
+  .pj-move-steps {
+    display: none;
+  }
+}
+@media (max-height: 670px) and (min-width: 741px) {
+  .sp-side,
+  .pj-join {
+    position: static;
   }
 }
 
@@ -666,7 +2524,7 @@ footer{justify-content:space-between}
 </head>
 <body>
 <main class="stack">
-<header><strong>DCMS　洛阳采集中心</strong><button id="theme">深色模式</button></header>
+<header><strong>学生实践　校企合作项目</strong><button id="theme">深色模式</button></header>
 <section class="welcome">
 <svg aria-hidden="true" viewBox="0 0 260 230">
 <defs><pattern id="lattice" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="7" cy="7" r="1" fill="#439b9c"/></pattern></defs>
@@ -678,19 +2536,24 @@ footer{justify-content:space-between}
 <g fill="#88f5d1"><circle cx="90" cy="144" r="5"/><circle cx="108" cy="116" r="5"/><circle cx="130" cy="112" r="5"/><circle cx="151" cy="118" r="5"/><circle cx="174" cy="144" r="5"/><circle cx="129" cy="166" r="6"/></g>
 </svg>
 <h1>触觉数据采集兼职</h1>
-<p>在授权区域佩戴触觉手套，按任务说明完成日常动作，让相机和传感器同步记录操作过程。</p>
+<p>校外企业和校内团队共同开展。戴上触觉手套，按示范拿起积木、折叠棋盘。记录手的动作和用力，帮助机器人学习抓握。</p>
 <a class="btn" href="http://127.0.0.1:8000/#apply">在线报名 ↗</a><a class="link" href="#salary">先算算收入 ↓</a>
 </section>
 <section class="panel stack">
+<h2>项目时间和参与方式</h2>
+<p>第一期为 2026 年 12 月 7 日至 12 月 20 日，第二期延长至 2027 年 1 月 31 日。个人按确认后的班次参加。</p>
+<p>工资由学校统一发到本人银行卡，到账时间以学校通知为准。实际参加后可以向负责人申请实习证明。有格式或盖章要求请提前确认。</p>
 <h2>根据课表选择可用时段</h2>
 <div class="slots"><div><b>早班</b>08:30–12:30</div><div><b>中班</b>12:30–17:30</div><div><b>晚班</b>17:30–22:30</div></div>
-<p>报名后等待审核。完成授权课程、线上考试及现场实操验收后，再提交可用时间。正式班次以发布和双方确认为准。</p>
+<p>报名后看视频、读手册、完成考试。通过后申请入群，等待现场练习。现场操作通过后申请班次，等领班确认再到场。</p>
 <p class="muted">需要能按约到场、遵守保密要求并及时报告异常。如有课程冲突，可提前说明临时班意愿。</p>
 </section>
 <section id="salary"></section>
 <section class="panel">
 <h2>参与前常见问题</h2>
-<details open><summary>到场五小时就按五小时发工资吗？</summary><p>单整班按标准时长算津贴。同日多段含整班时，各段登记分钟都计津贴，录制奖励和绩效按全天合算。纯临时班只按计薪有效时长付费。质检有延迟时，暂算金额会更新。</p></details>
+<details open><summary>有保底吗？</summary><p>按时到岗、上完整班并交接后有基础津贴。工作日早班 24 元，中班或晚班 30 元。周末及节假日早班 32 元，中班或晚班 40 元。成功上传和合格的录制时间另算。没有固定月薪或承诺的总时薪。全天只有临时班就只按合格时间算。</p></details>
+<details><summary>同一天上两段怎么算？</summary><p>只要有整班，各段登记时间都计入津贴，上传和合格时间按全天合起来算一次，不另发临时班工资。</p></details>
+<details><summary>怎样少返工、多拿一些？</summary><p>让镜头看清两个手套定位码，按示范做完整个动作，录完确认上传成功。相同班次下，合格时间越多，这部分钱就越多。</p></details>
 <details><summary>手套不舒服或设备异常怎么办？</summary><p>暂停操作，及时告知领班，按现场安排处理。不要自行拆修或继续带故障录制。</p></details>
 <details><summary>可以拍摄并分享工作画面吗？</summary><p>请遵守现场保密要求，未经授权不得拍摄、复制或转发任务和采集资料。</p></details>
 </section>
@@ -706,121 +2569,428 @@ footer{justify-content:space-between}
 <div class="toolbar"><button class="primary">检查答案</button><button type="reset">重新练习</button></div>
 <output aria-live="polite"></output>
 </form>
-<footer>公开入门资料 · V2 试算示例<a href="http://127.0.0.1:8000/#apply" class="btn primary">在线报名 ↗</a></footer>
+<footer>离线入门资料 · 请以报名页的最新安排为准<a href="http://127.0.0.1:8000/#apply" class="btn primary">在线报名 ↗</a></footer>
 </main>
 <script>
-// Offline V2 estimate uses integer micro-hours and the public rules embedded at build time.
-// Offline V2 estimate uses integer micro-hours and the public rules embedded at build time.
-function payPublic(el, rule, server, admin = false) {
-  el.innerHTML = `<section class="panel stack">
-  <h2>薪资模拟器</h2>
-  <div class="grid">
-    <label>计薪日<select name="holiday"><option value="0">工作日</option><option value="1">周末及节假日</option></select></label>
-    <label>班型<select name="kind"><option>早班</option><option selected>中班</option><option>晚班</option><option>临时班</option><option>多整班</option><option>整班＋临时</option></select></label>
-    <label><span data-duration>实际到场（小时）</span><input name="hours" value="5" type="number" min="0" max="24" step=".01"></label>
-    <label>上传（小时）<input name="uploaded" value="3" type="number" min="0" max="24" step=".01"></label>
-    <label>严格有效率（%）<input name="rate" value="70" type="number" min="0" max="100" step=".01"></label>
-    <label>仅因触觉被排除（小时）<input name="gap" value="0" min="0" max="24" type="number" step=".01"></label>
-  </div>
-  <div aria-live="polite" class="stack"></div>
-  <small class="muted">按 ${rule.model} 估算，方案 B 按 ${+rule.comp * 100}% 折算触觉差额。实际工资以核对后的结算记录为准。</small>
-  </section>`
-  function offline(d) {
-    // All input controls accept two decimal places. V2 defaults have integer rates.
-    const unit = 100000000n,
-      cents = (v) => BigInt(Math.round(+v * 100))
-    const u = cents(d.uploaded) * 1000000n,
-      e = (u * cents(d.rate)) / 10000n
-    const b = e + (cents(d.gap) * 1000000n * cents(rule.comp)) / 100n
-    const money = (n) => (Number((n + 500000n) / 1000000n) / 100).toFixed(2)
-    const rate = (k) => BigInt(rule[k][+d.holiday]),
-      pos = (x) => (x > 0n ? x : 0n)
-    const hours = d.kind === '早班' ? 4n : d.kind === '临时班' ? 0n : 5n
-    const base = d.minutes ? (rate('base') * BigInt(d.minutes) * unit) / 60n : rate('base') * hours * unit
-    const bonus = hours
-      ? u * rate('upload1') + pos(u - 2n * unit) * (rate('upload2') - rate('upload1'))
-      : 0n
-    const perf = (x) =>
-      hours
-        ? x * rate('tier1') +
-          pos(x - unit) * (rate('tier2') - rate('tier1')) +
-          pos(x - 2n * unit) * (rate('tier3') - rate('tier2'))
-        : x * rate('temp')
-    return {
-      base: money(base),
-      bonus: money(bonus),
-      performance: money(perf(b)),
-      plan_a: money(base + bonus + perf(e)),
-      plan_b: money(base + bonus + perf(b)),
-      total: money(base + bonus + perf(b)),
-      strict: Number(e) / 1e8,
-      effective: Number(b) / 1e8,
-      basis: 'B',
-    }
+// Shared by the anonymous project page, the calculator and the offline handout.
+const shifts = [
+  ['早班', '08:30–12:30', 240, 'dawn'],
+  ['中班', '12:30–17:30', 300, 'day'],
+  ['晚班', '17:30–22:30', 300, 'moon'],
+  ['临时班', '单独约时间', 180, 'clock'],
+  ['多整班', '同一天上多个整班', 540],
+  ['整班＋临时', '同一天整班加临时班', 450],
+]
+const dayNames = ['工作日', '周末及节假日']
+const nice = (n) => String(+Number(n).toFixed(2))
+function duration(minutes) {
+  const v = +nice(minutes)
+  const hours = Math.floor(v / 60)
+  return (hours ? hours + ' 小时' : '') + (v % 60 || !hours ? ' ' + nice(v % 60) + ' 分钟' : '')
+}
+
+function glyph(icon) {
+  const lines = {
+    dawn: 'M2 19h20M3 15h18M7 15a5 5 0 0 1 10 0M12 7V2m-3 3 3-3 3 3M4 8l2 2m12 0 2-2',
+    day: 'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
+    moon: 'M21 14A9.5 9.5 0 0 1 10 3a9 9 0 1 0 11 11ZM17 3v6m-3-3h6',
+    clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 7v5l3 2',
+    calc: 'M6 2h12q2 0 2 2v16q0 2-2 2H6q-2 0-2-2V4q0-2 2-2ZM8 7h8M8 12h.3m3.5 0h.4m3.5 0h.3M8 17h.3m3.5 0h.4m3.5 0h.3',
+    card: 'M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2ZM2 10h20M6 15h3',
+    paper: 'M5 3h10l4 4v14H5zM14 3v5h5M9 12h6m-6 4h4',
+    arrow: 'M4 12h16m-6-6 6 6-6 6',
+    check: 'M4 12l5 5L20 6',
+    reset: 'M3 11a9 9 0 1 1 2 7M3 5v6h6',
+    trend: 'M3 17l7-7 4 4 7-8M15 6h6v6',
+    shield: 'M12 2 3.5 6v6q0 6 8.5 10 8.5-4 8.5-10V6ZM8 12l3 3 5-6',
+    calendar: 'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM7 3v4m10-4v4M3 10h18m-13 5h3',
   }
-  const out = el.querySelector('[aria-live]'),
-    field = (k) => el.querySelector('[name="' + k + '"]')
-  let seq = 0,
+  return `<svg class="sp-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${lines[icon]}"/></svg>`
+}
+
+function daySwitch(day = 0) {
+  return `<div class="sp-switch" role="group" aria-label="工作日期类型">${dayNames
+    .map((label, i) => `<button type="button" data-day="${i}" aria-pressed="${day === i}">${label}</button>`)
+    .join('')}</div>`
+}
+
+function allowance(rule, idx, holiday) {
+  if (idx === 3) return 0
+  if (rule.model === 'V1') return +rule.legacyBase[holiday]
+  return (+rule.base[holiday] * shifts[idx][2]) / 60
+}
+
+function calculationSteps(rule, day, r, minutes) {
+  if (rule.model !== 'V2' || !r) return ''
+  const rate = (key) => nice(rule[key][day])
+  const paid = 60 * +(r.basis === 'B' ? r.effective : r.strict)
+  const up = 60 * +r.uploaded
+  function explain(title, value, pieces) {
+    const text = pieces
+      .filter(([m]) => m > 0.00001)
+      .map(([m, key]) => `${nice(m)} 分钟按每小时 ${rate(key)} 元算`)
+      .join('，接下来 ')
+    return `<li><b>${title}　${Number(value).toFixed(2)} 元</b><br>${text || '没有这部分计费时间'}。</li>`
+  }
+  return `<div class="sp-detail-list"><h3>这次的计算过程</h3><ul>${
+    r.kind === '临时班'
+      ? explain('合格时间收入', r.performance, [[paid, 'temp']])
+      : explain('整班津贴', r.base, [[minutes, 'base']]) +
+        explain('上传奖励', r.bonus, [
+          [Math.min(up, 120), 'upload1'],
+          [up - 120, 'upload2'],
+        ]) +
+        explain('合格时间收入', r.performance, [
+          [Math.min(paid, 60), 'tier1'],
+          [Math.min(paid - 60, 60), 'tier2'],
+          [paid - 120, 'tier3'],
+        ])
+  }</ul></div>`
+}
+
+function payGuide(rule, day, temp = false) {
+  const rate = (k) => nice(rule[k][day])
+  const per = (keys) =>
+    keys.map(([part, key]) => `<div><span>${part}</span><b>${rate(key)} 元 / 小时</b></div>`).join('')
+  const first = rule.model === 'V1'
+  return `<div class="sp-guide">
+    <p>${dayNames[day]} · ${temp ? '全天只上临时班' : '当天有整班'}</p>
+    ${
+      temp
+        ? `只按合格时间计费，每小时 ${rate('temp')} 元。没有整班津贴和上传奖励。`
+        : first
+          ? `整班津贴 ${rate('legacyBase')} 元。上传满 ${nice(rule.threshold)} 小时，另加 ${rate('legacyBonus')} 元。合格时间每小时从 ${nice(rule.floor)} 元起，超过 2 小时后，每多 1 小时，全部合格时间的单价提高 ${rate('legacyStep')} 元，最高每小时 ${nice(rule.cap)} 元。`
+          : `<div class="sp-prices">
+      <section><b>按时做完整班并交接</b>${per([['整班津贴', 'base']])}</section>
+      <section><b>成功上传的奖励</b>${per([
+        ['前 2 小时', 'upload1'],
+        ['超过 2 小时的部分', 'upload2'],
+      ])}</section>
+      <section><b>按合格时间算的钱</b>${per([
+        ['第 1 小时', 'tier1'],
+        ['第 2 小时', 'tier2'],
+        ['超过 2 小时的部分', 'tier3'],
+      ])}</section>
+    </div><p>不足 1 小时按实际时间算。只有超过分界线的那段时间用新单价。比如合格 90 分钟，前 60 分钟算 ${rate('tier1')} 元，后 30 分钟算 ${nice(+rate('tier2') / 2)} 元。</p>`
+    }
+    ${rule.basis === 'B' && +rule.comp > 0 ? `<p>如果一段记录只有手套的受力信号没通过，审核确认后，这段时间按 ${nice(+rule.comp * 100)}% 计入工资。其他没通过的时间不按这个比例补。</p>` : ''}
+    </div>`
+}
+
+function breakdown(result, temp = false) {
+  const lines = temp
+    ? [['合格时间收入', 'performance', 'good']]
+    : [
+        ['整班津贴', 'base', 'fixed'],
+        ['上传奖励', 'bonus', 'upload'],
+        ['合格时间收入', 'performance', 'good'],
+      ]
+  const values = lines.map(([, key]) => Math.round(Number(result[key]) * 100))
+  const diff = values.reduce((a, b) => a + b, 0) !== Math.round(Number(result.total) * 100)
+  return `<div class="sp-strip" aria-hidden="true">${lines
+    .map(([, , key], i) => `<span class="sp-${key}" style="flex:${values[i]}"></span>`)
+    .join('')}</div>
+    <div class="sp-parts">${lines
+      .map(
+        ([title, key, cls]) =>
+          `<div><span><i class="sp-${cls}"></i>${title}</span><b>¥${Number(result[key]).toFixed(2)}</b></div>`,
+      )
+      .join('')}</div>
+    ${diff ? '<small>每项单独显示到分，加起来可能差 1 分。总额按未取整的金额相加后计算。</small>' : ''}`
+}
+
+
+
+// The private offline handout embeds the default V2 schedule only. Units are 1/10000 minute.
+function offlinePay(rule, d) {
+  const unit = 600000n
+  const money = (n) => (Number((100n * n + unit / 2n) / unit) / 100).toFixed(2)
+  const rate = (k) => BigInt(rule[k][+d.holiday])
+  const u = BigInt(d.uploaded_minutes) * 10000n
+  const e =
+    d.passed_minutes == null
+      ? BigInt(d.uploaded_minutes) * BigInt(Math.round(+d.rate * 100))
+      : BigInt(d.passed_minutes) * 10000n
+  const eligible = e + BigInt(d.gap_minutes) * BigInt(Math.round(+rule.comp * 10000))
+  const pos = (n) => (n > 0n ? n : 0n)
+  const mins = d.minutes ?? shifts.find(([k]) => k === d.kind)[2]
+  const temp = d.kind === '临时班'
+  const base = temp ? 0n : rate('base') * BigInt(mins) * 10000n
+  const bonus = temp ? 0n : u * rate('upload1') + pos(u - 2n * unit) * (rate('upload2') - rate('upload1'))
+  const x = rule.basis === 'B' ? eligible : e
+  const perf = temp
+    ? x * rate('temp')
+    : x * rate('tier1') +
+      pos(x - unit) * (rate('tier2') - rate('tier1')) +
+      pos(x - 2n * unit) * (rate('tier3') - rate('tier2'))
+  return {
+    total: money(base + bonus + perf),
+    base: money(base),
+    bonus: money(bonus),
+    performance: money(perf),
+    strict: Number(e) / Number(unit),
+    effective: Number(eligible) / Number(unit),
+    basis: rule.basis,
+    uploaded: d.uploaded_minutes / 60,
+    kind: d.kind,
+  }
+}
+
+const numberBox = (name, label, value, max, unit = '分钟', min = 0) =>
+  `<span class="sp-input"><input type="number" aria-label="${label}" inputmode="${unit === '%' ? 'decimal' : 'numeric'}" name="${name}" required min="${min}" max="${max}" step="${unit === '%' ? '.01' : '1'}" value="${value}"><span>${unit}</span></span>`
+
+function payPublic(el, rule, server, adminView = null, initialDay = 0) {
+  const comp = rule.basis === 'B' && +rule.comp > 0
+  const range = (name, label) =>
+    `<input type="range" data-range="${name}" aria-label="${label}" min="0" max="300" step="1">`
+  el.innerHTML = `<div class="sp-calc">
+    <div class="sp-title"><h2>工资计算器</h2><button data-reset>${glyph('reset')} 恢复示例</button></div>
+    <div class="sp-mobile-total" aria-hidden="true"><span>当天预计</span><b data-mobile>…</b><span data-mobile-hour></span><div data-mobile-warning></div></div>
+    <div class="sp-grid">
+      <section class="sp-sheet sp-settings">
+        <h3><i>1</i>你打算什么时候来？</h3>
+        ${daySwitch(initialDay)}
+        <label class="sp-kind"><span>当天班次</span>
+          <select name="kind">${shifts.map(([k, t], i) => `<option value="${k}" ${i === 1 ? 'selected' : ''}>${i < 4 ? k + '　' + t : t}</option>`).join('')}</select>
+        </label>
+        <div class="sp-field" data-time hidden><b data-time-title>当天总共在场</b>${numberBox('hours', '当天合计分钟数', 300, 1440, '分钟', 1)}</div>
+        <p class="sp-help" data-shift-help></p>
+        <hr>
+        <h3><i>2</i>成功上传了多久？</h3>
+        <div class="sp-field"><span data-upload-time></span>${numberBox('uploaded', '上传分钟数', 180, 300)}</div>
+        ${range('uploaded', '拖动调整上传分钟数')}
+        <div class="sp-scale"><span>0 分钟</span><span data-upload-end></span></div>
+        <p class="sp-help">只填成功传上去的录制时间。签到、准备设备和休息的时间都不算在里面。</p>
+        <hr>
+        <h3><i>3</i>其中有多少合格？</h3>
+        <div class="sp-method" role="group" aria-label="填写合格时间的方式">
+          <button type="button" data-method="rate" aria-pressed="true">按通过比例</button>
+          <button type="button" data-method="passed" aria-pressed="false">直接填分钟</button>
+        </div>
+        <div class="sp-field"><span data-passed-time></span>
+         ${numberBox('rate', '通过比例', 70, 100, '%')}${numberBox('passed', '合格分钟数', 126, 180)}</div>
+        ${range('quality', '拖动调整合格比例或分钟数')}
+        <div class="sp-scale"><span data-from>0%</span><span data-to>100%</span></div>
+        <p class="sp-help" data-pass-help></p>
+        <details data-gap ${comp ? '' : 'hidden'}><summary>只有手套信号没通过？（选填）</summary>
+          <p>仅在审核明确标出这段时间时填写，其他情况留 0。比如有 10 分钟只有手套受力信号没通过，其中 ${nice(10 * +rule.comp)} 分钟会计入工资。</p>
+          <div class="sp-field">仅手套信号未通过 ${numberBox('gap', '仅手套信号未通过的分钟数', 0, 1440)}</div>
+        </details>
+      </section>
+      <div class="sp-side">
+        <section class="sp-receipt" aria-live="polite" aria-atomic="true">
+          <div class="sp-payhead">
+            <div class="sp-cap"><span>当天预计收入</span><span data-recap></span></div>
+            <strong data-total>…</strong>
+            <div data-average></div>
+          </div>
+          <div class="sp-receipt-main">
+            <div data-message hidden></div>
+            <div data-result></div>
+          </div>
+        </section>
+        <div class="sp-tip" hidden data-tip></div>
+        <p class="sp-help">估算以完成确认的班次并交接为前提。实际金额看出勤和审核记录。工资由学校统一发到本人银行卡。</p>
+        <div data-compare></div>
+      </div>
+    </div>
+    <details class="sp-sheet sp-details"><summary>查看这次怎么算、每小时多少钱</summary><div data-steps></div><div data-guide></div></details>
+    ${server ? '' : '<p class="sp-help">离线示例使用生成时的单价。请到报名页核对最新标准。</p>'}
+  </div>`
+  const root = el.querySelector('.sp-calc')
+  const q = (s) => root.querySelector(s)
+  const field = (name) => q(`[name="${name}"]`)
+  const kind = field('kind'),
+    hours = field('hours'),
+    uploaded = field('uploaded'),
+    rate = field('rate'),
+    passed = field('passed'),
+    gap = field('gap')
+  const slide = (name) => q(`[data-range="${name}"]`)
+  const calc = server || ((data) => offlinePay(rule, data))
+  let day = initialDay,
+    method = 'rate',
+    seq = 0,
     timer
-  async function update() {
-    let ticket = ++seq
-    if ([...el.querySelectorAll('input')].some((i) => i.value === '' || !i.validity.valid)) {
-      out.textContent = '请填写有效数值，保留至多两位小数'
-      return
-    }
-    const data = {
-      holiday: !!+field('holiday').value,
-      kind: field('kind').value,
-      uploaded: field('uploaded').value,
-      rate: field('rate').value,
-      gap: field('gap').value,
-    }
-    if (+data.gap > +data.uploaded * (1 - data.rate / 100) + 1e-10) {
-      out.textContent = '触觉差额不能超过未严格通过的上传时长'
-      return
-    }
-    const multi = ['多整班', '整班＋临时'].includes(data.kind)
-    if (multi) data.minutes = +field('hours').value
-    const duration = multi ? data.minutes / 60 : +field('hours').value
-    try {
-      const r = server ? await server(data) : offline(data)
-      if (ticket !== seq) return
-      out.innerHTML = `<div class="toolbar"><strong style="font-size:1.7rem;color:var(--accent)">¥${r.total}</strong><span>方案 ${r.basis} · 时薪 ${duration ? (+r.total / duration).toFixed(2) : '—'} 元</span></div>
-      <div class="toolbar"><span>整班津贴 ${r.base}</span><span>上传奖励 ${r.bonus}</span><span>有效绩效 ${r.performance}</span></div>
-      <div>严格通过 ${(+r.strict).toFixed(3)} h · A 工资 ¥${r.plan_a}</div>
-      <div>补偿计薪 ${(+r.effective).toFixed(3)} h · B 工资 ¥${r.plan_b}</div>`
-      if (admin) {
-        const costs = r.curve || []
-        out.insertAdjacentHTML(
-          'beforeend',
-          `<p>单位严格有效成本 ${+r.strict ? (r.total / r.strict).toFixed(2) : '—'} 元/h</p>`,
-        )
-        if (costs.length)
-          out.insertAdjacentHTML(
-            'beforeend',
-            `<div class="muted">严格有效率 10% 至 100% 时的单位成本（无触觉差额）</div>
-        <svg style="width:100%;max-width:740px" viewBox="0 0 550 154"><polyline fill="none" stroke="var(--accent)" stroke-width="2" points="${costs.map((y, i) => 29 + 54 * i + ',' + (118 - (y / Math.max(...costs, 1)) * 94)).join(' ')}"/>
-        ${costs.map((y, i) => `<text fill="currentColor" font-size="11" text-anchor="middle" x="${29 + 54 * i}" y="${110 - (y / Math.max(...costs, 1)) * 94}">${(+y).toFixed(1)}</text><text x="${29 + 54 * i}" y="144" font-size="11" text-anchor="middle" fill="currentColor">${(i + 1) * 10}%</text>`).join('')}</svg>`,
-          )
+
+  function updateShift() {
+    const idx = kind.selectedIndex
+    const [, , minutes] = shifts[idx]
+    hours.value = minutes
+    q('[data-time]').hidden = idx < 3
+    q('[data-time-title]').textContent = idx === 3 ? '当天总共在场' : '各段合计时长'
+    if (+uploaded.value > minutes) uploaded.value = minutes
+    if (+passed.value > +uploaded.value) passed.value = uploaded.value
+  }
+
+  function paintRange(input, max, value, text) {
+    input.max = max
+    input.value = value
+    input.style.setProperty('--fill', (max ? (+input.value / max) * 100 : 0) + '%')
+    input.setAttribute('aria-valuetext', text)
+  }
+
+  function feedback(text) {
+    root.removeAttribute('aria-busy')
+    const box = q('[data-message]')
+    box.hidden = !text
+    box.textContent = text
+    q('[data-total]').textContent = q('[data-mobile]').textContent = '—'
+    q('[data-mobile-hour]').textContent = text ? '请检查输入' : '计算中…'
+    q('[data-mobile-warning]').textContent = text
+    q('[data-steps]').replaceChildren()
+    q('[data-average]').textContent = ''
+    q('[data-result]').replaceChildren()
+    q('[data-tip]').hidden = true
+    q('[data-compare]').replaceChildren()
+  }
+
+  function render(r, d, arrival, alternative, increase) {
+    const temp = d.kind === '临时班'
+    const total = '¥' + Number(r.total).toFixed(2)
+    const average = ((Number(r.total) * 60) / arrival).toFixed(2)
+    const good = Number(r.strict) * 60
+    const paid = (r.basis === 'B' ? Number(r.effective) : Number(r.strict)) * 60
+    const bonus = paid - good
+    q('[data-message]').hidden = true
+    q('[data-mobile-warning]').textContent = ''
+    q('[data-steps]').innerHTML = calculationSteps(rule, day, r, arrival)
+    q('[data-total]').textContent = q('[data-mobile]').textContent = total
+    q('[data-mobile-hour]').textContent = '平均 ' + average + ' 元/小时'
+    q('[data-average]').textContent = `按在场 ${duration(arrival)} 平均，每小时 ${average} 元`
+    q('[data-result]').innerHTML = `<h3>这笔钱由什么组成？</h3>${breakdown(r, temp)}
+      <div class="sp-math">${
+        temp
+          ? `${duration(paid)} 按每小时 ${nice(rule.temp[day])} 元计算。没有整班津贴和上传奖励。`
+          : `上传 ${d.uploaded_minutes} 分钟，其中 ${nice(good)} 分钟通过了检查。`
       }
-    } catch (e) {
-      if (ticket === seq) out.textContent = e.message
-    }
+         ${bonus > 0.00001 ? `另有 ${d.gap_minutes} 分钟仅手套受力信号没通过，按 ${nice(100 * rule.comp)}% 补计 ${nice(bonus)} 分钟，共按 ${nice(paid)} 分钟算。` : ''}
+         ${!d.uploaded_minutes ? '没有上传记录时，需要先核实出勤和数据情况，不能凭试算领取工资。' : ''}</div>`
+    const tip = q('[data-tip]')
+    tip.hidden = false
+    const diff = alternative && Math.round((+alternative.total - +r.total) * 100)
+    tip.innerHTML =
+      diff > 0
+        ? `<h3>${glyph('trend')} 多合格 ${increase} 分钟会怎样？</h3>
+      <p>班次和上传时间相同，预计多 <b>${(diff / 100).toFixed(2)} 元</b>，当天共 <b>${Number(alternative.total).toFixed(2)} 元</b>。</p>`
+        : `<h3>${glyph('trend')} 怎样减少返工？</h3><p>录制时让镜头看清两只手套上的定位码，跟着示范做完整个动作。发现设备异常先联系领班。</p>`
+    if (adminView) q('[data-compare]').innerHTML = adminView(r)
   }
-  el.oninput = (e) => {
-    if (e.target.name === 'kind') {
-      const kind = e.target.value
-      const multi = ['多整班', '整班＋临时'].includes(kind)
-      el.querySelector('[data-duration]').textContent = multi ? '各段合计（分钟）' : '实际到场（小时）'
-      Object.assign(field('hours'), {
-        min: multi ? 1 : 0, max: multi ? 1440 : 24, step: multi ? 1 : 0.01,
-        value: { 早班: 4, 临时班: 2, 多整班: 540, '整班＋临时': 450 }[kind] ?? 5,
-      })
-    }
+
+  function update(immediate = false) {
     clearTimeout(timer)
-    timer = setTimeout(update, 150)
+    const ticket = ++seq
+    const index = kind.selectedIndex,
+      temp = index === 3,
+      multi = index > 3
+    const arrival = +hours.value
+    const total = +uploaded.value
+    const isRate = method === 'rate'
+    const good = isRate ? (total * +rate.value) / 100 : +passed.value
+    const dayRate = nice(rule.base[day])
+    q('[data-recap]').textContent = dayNames[day] + ' · ' + (multi ? shifts[index][1] : kind.value)
+    q('[data-shift-help]').textContent = temp
+      ? '全天只有临时班，按合格时间计费。在场时长只用来计算平均每小时收入。'
+      : multi
+        ? '请把同一天各段时间加起来填，包含临时班。当天津贴按全部登记时间算，上传和合格时间也按全天合计。'
+        : `按时上满 ${duration(arrival)} 并交接，整班津贴 ${nice(rule.model === 'V1' ? rule.legacyBase[day] : (arrival * dayRate) / 60)} 元。${rule.model === 'V1' ? '' : '这笔基础收入按每小时 ' + dayRate + ' 元算。'}`
+    q('[data-guide]').innerHTML = payGuide(rule, day, temp)
+    for (const btn of root.querySelectorAll('[data-day]'))
+      btn.setAttribute('aria-pressed', +btn.dataset.day === day)
+    for (const btn of root.querySelectorAll('[data-method]'))
+      btn.setAttribute('aria-pressed', btn.dataset.method === method)
+    rate.parentElement.hidden = !isRate
+    passed.parentElement.hidden = isRate
+    const maximum = Math.min(1440, Math.max(0, arrival))
+    uploaded.max = maximum
+    passed.max = total
+    q('[data-upload-end]').textContent = duration(maximum)
+    q('[data-upload-time]').textContent = duration(total)
+    q('[data-passed-time]').textContent = isRate
+      ? `合格 ${nice(good)} 分钟`
+      : `约占 ${total > 0 ? nice((100 * good) / total) : 0}%`
+    q('[data-pass-help]').textContent = isRate
+      ? '通过比例是指上传的录制里有多少合格。比如 70% 就是每上传 10 分钟，有 7 分钟通过检查。'
+      : '填检查后直接合格的录制分钟数。只有手套信号没通过的时间，可以在下方单独填写。'
+    q('[data-from]').textContent = isRate ? '0%' : '0 分钟'
+    q('[data-to]').textContent = isRate ? '100%' : total + ' 分钟'
+    paintRange(slide('uploaded'), maximum, total, duration(total))
+    paintRange(
+      slide('quality'),
+      isRate ? 100 : total,
+      isRate ? +rate.value : good,
+      isRate ? rate.value + '%' : duration(good),
+    )
+    if (!hours.validity.valid) return feedback('在场时间请填 1 到 1440 之间的整数分钟。')
+    if (!uploaded.validity.valid)
+      return feedback(`上传时间请填 0 到 ${arrival} 之间的整数分钟，不能超过在场时间。`)
+    if (isRate && !rate.validity.valid) return feedback('通过比例请填 0 到 100 之间的数字，最多两位小数。')
+    if (!isRate && !passed.validity.valid)
+      return feedback(`合格时间请填 0 到 ${total} 之间的整数分钟，不能超过上传时间。`)
+    const available = Math.floor(total - good + 1e-8)
+    if (!gap.validity.valid || +gap.value > available) {
+      q('[data-gap]').open = true
+      return feedback(`只有手套信号没通过的时间不能超过剩余时间。请填 0 到 ${available} 之间的整数分钟。`)
+    }
+    const data = { kind: kind.value, holiday: !!day, uploaded_minutes: total, gap_minutes: +gap.value }
+    if (multi) data.minutes = arrival
+    if (isRate) data.rate = +rate.value
+    else data.passed_minutes = good
+    const target = Math.min(total - +gap.value, Math.floor(good + 30 + 1e-8))
+    const increase = +nice(target - good)
+    root.setAttribute('aria-busy', 'true')
+    timer = setTimeout(
+      async () => {
+        try {
+          const next = { ...data, passed_minutes: target }
+          delete next.rate
+          const [result, alternative] = await Promise.all([
+            calc(data),
+            increase >= 1 ? Promise.resolve(calc(next)).catch(() => null) : null,
+          ])
+          if (ticket !== seq || !root.isConnected) return
+          render(result, data, arrival, alternative, increase)
+        } catch {
+          if (ticket === seq) feedback('暂时算不出结果，请检查网络后再试。')
+        } finally {
+          if (ticket === seq) root.removeAttribute('aria-busy')
+        }
+      },
+      immediate ? 0 : 110,
+    )
   }
-  update()
+
+  root.addEventListener('input', (e) => {
+    const target = e.target
+    if (target === kind) updateShift()
+    if (target === slide('uploaded')) uploaded.value = target.value
+    if (target === slide('quality')) field(method).value = target.value
+    update()
+  })
+  root.addEventListener('click', (e) => {
+    const btn = e.target.closest('button')
+    if (!btn) return
+    if (btn.hasAttribute('data-reset')) {
+      method = 'rate'
+      day = 0
+      kind.selectedIndex = 1
+      uploaded.value = 180
+      rate.value = 70
+      gap.value = 0
+      passed.value = 126
+      q('[data-gap]').open = false
+      updateShift()
+    } else if (btn.hasAttribute('data-day')) {
+      day = +btn.dataset.day
+    } else if (btn.dataset.method && btn.dataset.method !== method) {
+      method = btn.dataset.method
+      if (method === 'rate') rate.value = +uploaded.value ? nice((+passed.value * 100) / +uploaded.value) : '0'
+      else passed.value = Math.round((+uploaded.value * +rate.value) / 100)
+    } else return
+    update(true)
+  })
+  updateShift()
+  update(true)
 }
 
 payPublic(document.querySelector('#salary'),{"model": "V2", "basis": "B", "comp": "0.8", "base": [6, 8], "upload1": [2, 3], "upload2": [3, 4], "tier1": [15, 15], "tier2": [25, 30], "tier3": [30, 35], "temp": [30, 35], "legacyBase": [35, 50], "legacyBonus": [15, 20], "legacyStep": [5, 6], "floor": 10, "cap": 30, "threshold": 3, "holidays": [], "workdays": []})

@@ -340,6 +340,17 @@ async function payroll(el) {
   await load()
 }
 
+function adminComparison(r) {
+  const costs = r.curve || []
+  return `<details class="sp-admin"><summary>管理核对 · 计算方案与成本曲线</summary>
+    <p>只算直接通过（A） ¥${Number(r.plan_a).toFixed(2)}　含触觉补偿（B） ¥${Number(r.plan_b).toFixed(2)}</p>
+    <p>本次按 ${r.basis === 'B' ? 'B' : 'A'} 计算。每小时直接通过记录的成本为 ${+r.strict ? (+r.total / r.strict).toFixed(2) : '—'} 元。</p>
+    ${costs.length ? `<small>直接通过比例 10% 至 100% 时的每小时成本，不含触觉补偿。</small>
+      <svg style="width:100%" viewBox="0 0 550 154"><polyline fill="none" stroke="var(--accent)" stroke-width="2" points="${costs.map((y,i) => 29 + 54*i + ',' + (118 - y / Math.max(...costs,1)*94)).join(' ')}"/>
+      ${costs.map((y,i) => `<text fill="currentColor" font-size="11" text-anchor="middle" x="${29+54*i}" y="${110-y/Math.max(...costs,1)*94}">${(+y).toFixed(1)}</text><text x="${29+54*i}" y="144" font-size="11" text-anchor="middle" fill="currentColor">${(i+1)*10}%</text>`).join('')}</svg>` : ''}
+  </details>`
+}
+
 export async function render(page, el) {
   if (page === 'quality') return quality(el)
   if (page === 'payroll' && user.fieldSite) {
@@ -349,11 +360,12 @@ export async function render(page, el) {
   if (page === 'payroll' || page === 'ledger') return payroll(el)
   const site = user.site_id || Number(new URLSearchParams(location.hash.split('?')[1]).get('site')) || 1
   const suffix = '?site_id=' + site
-  const { rule } = await api('/payroll/public' + suffix)
-  const admin = can('manage')
-  payPublic(el, rule, (d) => api((admin ? '/payroll/curve' : '/payroll/simulate') + suffix, d), admin)
-  if (!user.id)
-    el.insertAdjacentHTML('afterbegin', `<a class="btn" href="#apply?site=${site}">← 返回项目报名</a>`)
+  const { rule } = await api('/payroll/public' + suffix + '&student=true')
+  const admin = can('manage') && can('pay')
+  const day = new URLSearchParams(location.hash.split('?')[1]).get('day') === '1' ? 1 : 0
+  payPublic(el, rule, (d) => api((admin ? '/payroll/curve' : '/payroll/simulate') + suffix, d), admin ? adminComparison : null, day)
+  if (!user.id || user.role === 'applicant')
+    el.insertAdjacentHTML('afterbegin', `<a class="sp-back" href="#apply?site=${site}">← 返回${user.id ? '新人培训' : '项目报名'}</a>`)
   if (admin) {
     const btn = document.createElement('button')
     btn.textContent = '对比制度与回放历史'

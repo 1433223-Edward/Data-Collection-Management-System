@@ -18,8 +18,9 @@ ROLES = {
 }
 
 # Device ingestion is a separate technical account, never a selectable staff identity.
-SESSION_ROLES = {*ROLES, "collector"}
+SESSION_ROLES = {*ROLES, "collector", "applicant"}
 READ_POSTS = {
+    "/api/v1/recruit/lesson/play",
     "/api/v1/auth/logout",
     "/api/v1/auth/password",
     "/api/v1/analytics/filter",
@@ -81,17 +82,30 @@ def save(c, key, value):
     )
 
 
+def manager_ids(c):
+    """Site administrators. This setting is not writable through the public API."""
+    extra = setting(c, "site_manager_ids", [])
+    ids = {root_id(c)}
+    if isinstance(extra, list):
+        ids.update(uid for uid in extra if type(uid) is int and uid > 0)
+    return ids
+
+
 class Context:
     def __init__(self, db, uid=1, site=1, role="admin"):
         self.db, self.uid, self.site, self.role = db, uid, site, role
         self.permissions = list(ROLES.get(role, []))
-        if role == "admin" and uid is not None and (uid == 1 or uid == root_id(self)):
+        if role == "admin" and uid is not None and (uid == 1 or uid in manager_ids(self)):
             self.permissions = ALL.copy()
         if role == "lead" and uid and setting(self, "schedule_lead_uid") == uid:
             self.permissions.append("plan")
         if role == "collector":
             self.permissions = ["events"]
         self.read_only = role == "admin" and "manage" not in self.permissions
+        if self.read_only and uid:
+            scene = setting(self, "cloud_scene")
+            if scene and uid in setting(self, "field_operators:" + str(scene), []):
+                self.permissions.extend(("cloud_sync", "newcomers"))
 
     def can(self, permission):
         return permission in self.permissions
@@ -151,6 +165,15 @@ def audit(c, action, obj=""):
     )
 
 
+def active_session_user(db, row):
+    if not row or row["status"] in ("退出", "暂停参与") or row["role"] not in SESSION_ROLES:
+        return False
+    # Do not activate historical, unprovisioned applicant rows on migration.
+    return row["role"] != "applicant" or bool(
+        db.execute("select 1 from onboarding_members where user_id=?", (row["id"],)).fetchone()
+    )
+
+
 def ctx(
     request: Request,
     db=Depends(dbctx),
@@ -161,8 +184,14 @@ def ctx(
         "select u.* from sessions s join users u on u.id=s.user_id where s.token=? and expires>?",
         (token, time.time()),
     ).fetchone()
-    if not r or r["status"] in ("退出", "暂停参与") or r["role"] not in SESSION_ROLES:
+    if not active_session_user(db, r):
         fail("请重新登录", 401)
+    # A self-registered account has no access to internal staff functions.
+    if r["role"] == "applicant" and not (
+        request.url.path.startswith("/api/v1/recruit/")
+        or request.url.path in ("/api/v1/auth/me", "/api/v1/auth/logout", "/api/v1/auth/password")
+    ):
+        fail("新人账号仅可访问入项培训", 403)
     if r["role"] == "collector" and request.url.path not in (
         "/api/v1/events",
         "/api/v1/auth/me",
@@ -175,14 +204,19 @@ def ctx(
     if request.method not in ("GET", "HEAD", "OPTIONS"):
         path = request.url.path
         if c.read_only and path not in READ_POSTS:
-            fail("系统管理员只读，只有原始 admin 可以修改全站数据", 403)
+            allowed = (
+                c.can("cloud_sync")
+                and path == f"/api/v1/cloud/{setting(c, 'cloud_scene')}/sync"
+            ) or (c.can("newcomers") and path == "/api/v1/roster/newcomer")
+            if request.method != "POST" or not allowed:
+                fail("当前账号无权修改此项数据", 403)
         if c.role == "lead" and path in (
             "/api/v1/tasks",
             "/api/v1/tasks/assign",
             "/api/v1/events",
         ):
             fail("请使用现场排班分配设备和任务", 403)
-    if request.method != "GET":
+    if request.method != "GET" and request.url.path != "/api/v1/recruit/lesson/progress":
         audit(c, request.url.path)
     return c
 
@@ -209,25 +243,28 @@ def login(data: dict, request: Request, db=Depends(dbctx)):
     ).fetchone()
     raw = data["password"]
     if (
-        not r
-        or r["status"] in ("退出", "暂停参与")
-        or r["role"] not in SESSION_ROLES
+        not active_session_user(db, r)
         or not hmac.compare_digest(
             r["password"], password(raw, r["password"].split(":")[0])
         )
     ):
         fail("账号或密码不正确", 401)
-    t = secrets.token_urlsafe(36)
     db.execute(
         "delete from attempts where rowid=(select max(rowid) from attempts where ip=?)",
         (request.client.host,),
     )
+    return issue_session(Context(db, r["id"], r["site_id"], r["role"]))
+
+
+def issue_session(c):
+    t = secrets.token_urlsafe(36)
+    db = c.db
     db.execute("delete from sessions where expires<=?", (time.time(),))
     db.execute(
         "insert into sessions values(?,?,?)",
-        (digest(t), r["id"], int(time.time()) + 604800),
+        (digest(t), c.uid, int(time.time()) + 604800),
     )
-    audit(Context(db, r["id"], r["site_id"], r["role"]), "登录")
+    audit(c, "登录")
     return {"token": t}
 
 
@@ -264,6 +301,13 @@ def change(data: dict, c=Depends(ctx)):
 
 @router.get("/auth/me")
 def me(c=Depends(ctx)):
+    if c.role == "applicant":
+        return dict(
+            one(c, "select id,name,username,role,qualified,status,site_id from users where id=?", (c.uid,)),
+            permissions=[], onboarding=True, readOnly=False,
+            demo=setting(c,"demo",False),
+            brand={k:v for k,v in setting(c,"brand",{}).items() if k in ("name","logo")},
+        )
     return dict(
         one(
             c,
@@ -271,6 +315,7 @@ def me(c=Depends(ctx)):
             (c.uid,),
         ),
         permissions=c.permissions,
+        onboarding=bool(one(c, "select user_id from onboarding_members where user_id=?", (c.uid,))),
         readOnly=c.read_only,
         demo=setting(c, "demo", False),
         cloudScene=setting(c, "cloud_scene"),
@@ -299,6 +344,7 @@ def settings(c=Depends(ctx)):
         roles=ROLES,
         scheduleLead=setting(c, "schedule_lead_uid"),
         rootId=root_id(c),
+        managerIds=sorted(manager_ids(c)),
         brand=setting(c, "brand", {}),
         rules=setting(c, "rules", {}),
         audit=rows(
@@ -313,7 +359,7 @@ def settings(c=Depends(ctx)):
 def config(data: dict, c=Depends(ctx)):
     require(c, "manage")
     for k, v in data.items():
-        if k == "roles":
+        if k in ("roles", "site_manager_ids"):
             fail("人员权限固定，排班授权请在账号管理中单独指定", 403)
         elif k == "rules":
             for key, val in v.items():

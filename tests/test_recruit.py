@@ -11,6 +11,14 @@ BASE = "/api/v1/recruit"
 CONFIG = BASE + "/config"
 
 
+def test_student_intro_does_not_request_staff_branding(client):
+    client.headers.pop("Authorization", None)
+    info = client.get("/api/v1/applications/public?student=true").json()
+    assert set(info) == {"demo"}
+    assert isinstance(info["demo"], bool)
+    assert "brand" in client.get("/api/v1/applications/public").json()
+
+
 def publish(client, **extras):
     data = client.get(CONFIG).json()
     data.update(

@@ -38,4 +38,11 @@ devices/
 __pycache__/
 .pytest_cache/
 .ruff_cache/
+/培训视频/
+/群聊*.png
+/training-input/
+/training-delivery/
+!/start-local.ps1
+!/stop-local.ps1
+/交付/
 

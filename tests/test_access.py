@@ -9,6 +9,30 @@ BASE = "/api/v1/"
 PASS = "example-only-234"
 
 
+def test_second_manager_is_explicit_and_site_scoped(client, c):
+    from backend.core import Context, save
+
+    target = create(client, "admin", "secondowner")
+    observer = create(client, "admin", "observer2")
+    assert not Context(c.db, target).can("manage")
+    assert client.post(BASE + "settings", json={"site_manager_ids": [target]}).status_code == 403
+    save(c, "site_manager_ids", [target])
+    assert Context(c.db, 1).can("manage")
+    assert not Context(c.db, target, role="lead").can("manage")
+    assert not Context(c.db, target, site=2).can("manage")
+    assert not Context(c.db, observer).can("manage")
+    assert client.post(BASE + f"users/{target}", json={"role": "lead"}).status_code == 403
+    login(client, "secondowner", PASS)
+    me = client.get(BASE + "auth/me").json()
+    assert not me["readOnly"] and {"manage", "plan", "pay"} <= set(me["permissions"])
+    assert client.get(BASE + "settings").json()["managerIds"] == [1, target]
+    assert client.post(BASE + "users/1", json={"status": "退出"}).status_code == 403
+    assert create(client, "admin", "thirdstaff") > 0
+    save(c, "site_manager_ids", [])
+    assert client.get(BASE + "auth/me").json()["readOnly"]
+    assert client.post(BASE + "users", json={}).status_code == 403
+
+
 def create(site, role, username, **kw):
     r = site.post(
         BASE + "users",

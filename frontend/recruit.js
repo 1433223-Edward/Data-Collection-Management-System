@@ -1,32 +1,16 @@
 import { api, esc, toast, user, today } from './ui.js'
+import { projectIntro } from './project-intro.js'
+import { enrollment, study } from './onboarding.js'
+import { admissions } from './admissions.js'
 
 const steps = ['了解项目', '观看培训', '入组小测', '联系领班']
-const progress = (active) =>
-  `<ol class="rec-progress">${steps
+const progress = (active, labels = steps) =>
+  `<ol class="rec-progress" aria-label="入项进度">${labels
     .map(
       (name, i) =>
         `<li ${active === i ? 'aria-current="step"' : ''} class="${i < active ? 'done' : ''}"><b>${i < active ? '✓' : i + 1}</b>${name}</li>`,
     )
     .join('')}</ol>`
-
-function example(rows, selected) {
-  const row = rows[selected]
-  return `<header><h2>一班能拿多少？</h2>
-    <div class="rec-switch">${['工作日', '周末及节假日'].map((label, i) => `<button data-example="${i}" aria-pressed="${i === selected}">${label}</button>`).join('')}</div></header>
-    <small>以中班到场 5 小时、上传 3 小时、严格有效率 70% 为例，触觉补偿差额为零。</small>
-    <div class="rec-numbers">
-      <div><small>预计平均时薪</small><strong>¥${(Number(row.total) / 5).toFixed(2)}</strong><small> 元 / 小时</small></div>
-      <div><small>本班试算</small><strong>¥${esc(row.total)}</strong></div>
-    </div>
-    <div class="rec-parts">${[
-      ['整班津贴', row.base],
-      ['上传奖励', row.bonus],
-      ['有效绩效', row.performance],
-    ]
-      .map(([label, value]) => `<div>${label}<b>¥${esc(value)}</b></div>`)
-      .join('')}</div>
-    <small>平均时薪按试算总额除以到场时长计算。纯临时班按计薪有效时长计算，最终金额以实际班型和审核结果为准。</small>`
-}
 
 async function copy(value, field) {
   try {
@@ -40,9 +24,11 @@ async function copy(value, field) {
 }
 
 export async function publicApply(el) {
+  if (user.onboarding || user.role === 'applicant') return study(el, progress, copy)
   const site = Number(new URLSearchParams(location.hash.split('?')[1]).get('site')) || 1
   const call = (path, data) => api('/recruit' + path + '?site_id=' + site, data)
-  const info = await call('')
+  const [info, {rule}] = await Promise.all([call(''), api('/payroll/public?student=true&site_id=' + site)])
+  if (info.onboarding) return enrollment(el, info, site, progress, call, rule)
   const key = 'recruit-video-' + site
   const q = (s) => el.querySelector(s)
   function show(index, html) {
@@ -68,24 +54,8 @@ export async function publicApply(el) {
     }
   }
   function intro() {
-    show(
-      0,
-      `<section class="rec-hero stack"><small>现场采集 · 自主选班</small><h2>触觉数据采集员招募</h2><p>${esc(info.intro)}</p></section>
-      <section class="panel stack"><div class="stack" data-estimate></div>
-        <a class="btn" href="#simulator?site=${site}">换个班次，试算我的收入 →</a>
-      </section>
-      <div class="panel stack"><h2>怎么加入？</h2>
-        <p>看完培训视频，完成简单小测，再联系现场领班。管理员确认后为你开通账号。</p>
-        ${info.available ? '<button class="primary" data-start>确认报名，查看培训视频 →</button>' : '<div class="field-note">报名暂未开放，培训链接或联络方式待管理员确认。</div>'}
-        <small>已有账号？<a href="#login">直接登录</a></small></div>`,
-    )
-    const pane = q('[data-estimate]')
-    pane.innerHTML = example(info.examples, 0)
-    pane.onclick = (e) => {
-      const button = e.target.closest('[data-example]')
-      if (button) pane.innerHTML = example(info.examples, Number(button.dataset.example))
-    }
-    if (info.available)
+    projectIntro(el, info, site, rule, true)
+    if (q('[data-start]'))
       q('[data-start]').onclick = (e) =>
         submit(e.currentTarget, '/start', {}, (r) => {
           sessionStorage.setItem(key, JSON.stringify({ token: r.token, expires: Date.now() + 7200000 }))
@@ -211,8 +181,11 @@ async function imageData(file) {
 }
 
 export async function adminRecruit(el) {
-  const current = await api('/recruit/config')
   const link = location.href.split('#')[0] + '#apply?site=' + user.site_id
+  const settings = await api('/recruit/onboarding')
+  if (settings.onboarding || user.role === 'lead')
+    return admissions(el, settings, link, imageData, copy)
+  const current = await api('/recruit/config')
   const expired = current.expires && current.expires < today()
   const active = current.enabled && (current.contact || (current.qr && !expired))
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
@@ -255,6 +228,10 @@ export async function adminRecruit(el) {
     form.querySelectorAll('input,textarea').forEach((n) => (n.disabled = true))
     return
   }
+  const setup = document.createElement('button')
+  setup.textContent = '配置新版实名报名与培训 →'
+  setup.onclick = () => admissions(el, settings, link, imageData, copy)
+  el.querySelector('section').append(setup)
   form.querySelector('[data-add]').onclick = () => {
     if (list.children.length >= 8) return toast('最多可设置 8 道题')
     list.append(questionBox({ prompt: '', choices: ['正确', '错误'], answer: 0 }))

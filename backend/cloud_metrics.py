@@ -39,7 +39,7 @@ def selected(a, scene, start, end):
     return found
 
 
-def facts(scene, start, end, members=None):
+def facts(scene, start, end, members=None, *, observe=None):
     names = {"user_id": {}, "task_id": {}, "device_id": {}}
     records = []
     allowed = {}
@@ -55,6 +55,8 @@ def facts(scene, start, end, members=None):
                 "select digest,snapshot from xdata_batches where id=?", (bid,)
             ).fetchone()
             data = payload(raw)
+            if observe is not None:
+                observe(data, dates)
             matched = (
                 matches(data["reports"]["collectors"], members)
                 if members is not None
@@ -183,6 +185,7 @@ def metrics(items, known=True):
 
 def profiles(c, start, end, uid=None):
     from .field import field_window, links, price, wage_summary
+    from .newcomers import Newcomers, permitted
 
     personal = c.role == "student"
     if personal:
@@ -225,7 +228,11 @@ def profiles(c, start, end, uid=None):
             start, end = field_window(scene, members)
         if not start or not end or not 0 <= (end - start).days < 366:
             fail("请选择 1 到 366 天")
-        days, names, records = facts(scene, start.isoformat(), end.isoformat(), members)
+        newcomers = Newcomers(c, members) if uid is None and permitted(c) else None
+        days, names, records = facts(
+            scene, start.isoformat(), end.isoformat(), members,
+            observe=newcomers.collect if newcomers else None,
+        )
     except Problem as exc:
         fail(str(exc), 503)
     calendar = [
@@ -354,6 +361,7 @@ def profiles(c, start, end, uid=None):
         start=start,
         end=end,
         daysCovered=len(days),
+        **({"newcomers": newcomers.result()} if newcomers else {}),
         members=[profile(k, v) for k, v in members.items()],
     )
 

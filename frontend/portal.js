@@ -33,6 +33,7 @@ async function duty(el) {
  ${link('schedules', planner ? '安排班次' : '排班与申请', planner ? '选择人员、设备和任务' : '查看当日人员与设备')}
  ${link('tasks', '任务进度', tasks.groups.filter((t) => t.capped).length + ' 类已满 10 小时')}
  ${link('users', '人员档案', '到场次数与录制效率')}
+ ${link('recruit', '报名与培训', '新人名单、考试与入群码')}
  ${link('xdata', '同步云端数据', '最近采集日 ' + esc(tasks.last))}
  </div>
  <section class="panel stack"><header><h2>今日申请</h2><a href="#schedules">${planner ? '前往排班' : '查看全部'} →</a></header>

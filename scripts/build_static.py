@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import re
 import sys
 from html import escape
 from pathlib import Path
@@ -27,10 +28,11 @@ def build(apply_url):
 
     page = (ROOT / "scripts" / "training-template.html").read_text(encoding="utf8")
     return (
-        page.replace("<!--style-->", read("style.css"))
+        page.replace("<!--style-->", read("style.css") + "\n" + read("student-pay.css"))
         .replace(
             "/*simulator*/",
-            read("pay-public.js").replace(
+            read("student-pay.js").replace("export ", "")
+            + "\n" + re.sub(r"^import\s*\{[^}]*\}\s*from\s*['\"]\./student-pay\.js['\"];?", "", read("pay-public.js")).replace(
                 "export function payPublic", "function payPublic"
             ),
         )

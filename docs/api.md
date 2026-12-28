@@ -48,7 +48,12 @@ Invoke-RestMethod "$base/schedules?day=2026-12-17" -Headers $headers
 | 资源 | 读写约定 |
 |---|---|
 | auth/login、auth/me、auth/password、auth/logout | 登录、读取身份与权限、修改密码、注销，登录频率按来源限制 |
-| applications/public、applications | GET 公开信息，POST 报名，查询参数 site_id。正文含 username、name、password、invite、contact，可附 school、major、grade、availability、period、flex、note、ref、extra |
+| applications/public、applications | GET 公开信息。旧 POST /applications 已停用并返回 410 |
+| recruit、recruit/register | GET 当前介绍和开放标志。新版 POST 注册带 site_id 查询参数，正文含 username、name、password、contact，可附 school、availability。返回仅供本人登录的 token |
+| recruit/state、recruit/visit | 本人 GET 最新进度、未交试卷与历史成绩，当前轮次通过后才返回联络方式和有效群码。POST 记录访问 |
+| recruit/exams、recruit/exams/{id} | POST 确认学习 watched=true 领取或续答，POST 按题号提交选项原文数组，重复提交同一试卷仅返回状态 |
+| recruit/roster、recruit/roster/{uid} | GET 本场地名单。POST 确认入群、安排实操或实操通过，最后一步仅原始管理员可按 checks 逐项验收 |
+| recruit/onboarding | GET 读取当前配置及修订号，POST 带 revision 保存。首次启用、考核规则、重训和开关限原始管理员。领班可维护资料和群码。expires 是北京时间当日零点失效 |
 | users、users/{id} | 管理员建档需 role 和 reason。POST 单人审核可传 status、mentor、skills、reason。改推荐关系传 referrer 和 reason |
 | training、training/{id}/progress、training/practical | 课程读写、版本进度、实操验收。进度传 version、seconds、done。验收传 user_id、八个中文检查项布尔值和 note |
 | files、files/{key} | multipart 字段 file，scope 为 training、knowledge 或 private。取回需带身份 |
@@ -59,7 +64,7 @@ Invoke-RestMethod "$base/schedules?day=2026-12-17" -Headers $headers
 | events、production、uploads | POST 单事件或最多 200 条，GET 主机事件、当日状态、上传回执，样例见 collector/example.jsonl |
 | quality、imports、imports/devices | 查询成绩与批次。POST multipart 传 file、mapping（JSON 字符串）、commit（默认 false 预览），撤销用 imports/{id}/revoke |
 | payroll、payroll/export、payroll/history/{id} | 可按 user_id、start、end 查询；导出 XLSX 在 content 的 Base64 中，普通用户只能查本人 |
-| payroll/public、payroll/simulate、payroll/curve | 试算正文 kind、holiday 布尔值、uploaded 小时、rate 百分值、gap 小时 |
+| payroll/public、payroll/simulate、payroll/curve | 学生页在 public 使用 student=true，只取费率。试算传 kind、holiday 布尔值。按分钟传 uploaded_minutes、rate 或 passed_minutes 二选一、可选 gap_minutes。多段另传 minutes。兼容旧小时字段 uploaded、rate、gap，禁止混用两套单位。curve 需薪资权限 |
 | payroll/rules、payroll/replay、payroll/recalculate、payroll/action | 版本配置、回放、重算、事务确认与结算。action 传 ids 数组和 confirm 或 settle |
 | analytics | start、end 必填。可选 user_id、device_id、glove、task_id、kind、version、review，多数数据按当前场地汇总 |
 | reports、reports/{id} | 生成传 kind、end；列表支持 limit、offset。提交 body 更新，explain 或 publish 为显式动作 |

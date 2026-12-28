@@ -1,4 +1,4 @@
-import os, sqlite3, io, qrcode
+import asyncio, os, sqlite3, io, qrcode
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
@@ -6,16 +6,18 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.exceptions import RequestValidationError
 from . import core, people, training, ops, pay, plan, insights, xdata, cloud
 from .bootstrap import initialize
-from . import field, workbench, recruit, downtime, equipment
+from . import field, workbench, recruit, downtime, equipment, onboarding
+from . import lessons, media_api, media_store
 
 
 @asynccontextmanager
 async def lifespan(app):
-    import asyncio
-
     if os.getenv("DCMS_DEMO") == "1":
+        if os.getenv("RAILWAY_ENVIRONMENT_ID"):
+            raise RuntimeError("线上服务禁止启动演示账号")
         os.environ.setdefault("DCMS_DB", "data/demo.db")
     initialize(os.getenv("DCMS_DEMO") == "1")
+    app.state.lesson_writers = asyncio.Semaphore(6)
     task = asyncio.create_task(insights.scheduler())
     try:
         yield
@@ -24,6 +26,29 @@ async def lifespan(app):
 
 
 app = FastAPI(title="DCMS · 运营管理", version="1.0", lifespan=lifespan)
+
+
+class LessonWriteQueue:
+    """Bound SQLite contenders before they occupy FastAPI's sync worker pool."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if (
+            scope["type"] == "http"
+            and scope["method"] == "POST"
+            and scope["path"].startswith("/api/v1/recruit/lesson/")
+            and hasattr(scope["app"].state, "lesson_writers")
+        ):
+            async with scope["app"].state.lesson_writers:
+                await self.app(scope, receive, send)
+        else:
+            await self.app(scope, receive, send)
+
+
+app.add_middleware(LessonWriteQueue)
+
 for module in (
     core,
     people,
@@ -37,6 +62,9 @@ for module in (
     field,
     workbench,
     recruit,
+    onboarding,
+    lessons,
+    media_api,
     downtime,
     equipment,
 ):
@@ -67,9 +95,11 @@ async def headers(request: Request, call_next):
     res.headers["X-Frame-Options"] = "DENY"
     res.headers["Referrer-Policy"] = "no-referrer"
     res.headers["Cache-Control"] = "no-store"
-    if request.url.path == "/":
+    if request.url.path in ("/", "/index.html"):
+        origin = media_store.bucket_origin()
         res.headers["Content-Security-Policy"] = (
             "default-src 'self'; object-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' https: blob:"
+            "; connect-src 'self'" + (" " + origin if origin else "")
         )
     return res
 

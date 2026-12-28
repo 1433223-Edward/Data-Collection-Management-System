@@ -543,6 +543,7 @@ dialog section .stack {
 .rail .brand {
   padding: 0 10px 23px;
   color: white;
+  font-size: 18px;
 }
 .brand svg,
 .brand img {
@@ -1057,6 +1058,49 @@ main {
   font-size: clamp(17px, 2vw, 23px);
   line-height: 1.5;
 }
+.newcomer-list {
+  max-height: 390px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.newcomer-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  padding: 10px 14px;
+  overflow-wrap: anywhere;
+}
+.newcomer-item + .newcomer-item {
+  border-top: 1px solid var(--line);
+}
+.newcomer-item summary {
+  cursor: pointer;
+  padding: 7px 0;
+  line-height: 1.7;
+  color: var(--accent);
+}
+.newcomer-item summary span {
+  display: inline-block;
+  color: var(--muted);
+  margin: 0 8px;
+  font-size: 13px;
+}
+.newcomer-item .toolbar {
+  padding: 6px 0;
+  font-size: 13px;
+}
+@media (max-width: 640px) {
+  .newcomer-item summary span, .newcomer-item summary small {
+    display: block;
+    margin: 0;
+  }
+  .newcomer-item .toolbar {
+    display: grid;
+    gap: 4px;
+  }
+}
 .roster-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(174px, 100%), 1fr));
@@ -1278,3 +1322,53 @@ details .roster-rank {
     grid-column: 3;
   }
 }
+
+/* Shared sign-in, loading and keyboard states. Keep field layouts and print views intact. */
+@media screen {
+  .sign {
+    background:
+      radial-gradient(ellipse at 16% 0%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 64%),
+      radial-gradient(color-mix(in srgb, var(--muted) 18%, transparent) 0.85px, transparent 1px) 0 0 / 22px 22px,
+      var(--bg);
+  }
+  .sign > .panel {
+    min-width: 0;
+    border-top: 4px solid var(--accent);
+    box-shadow: 0 22px 56px #09293314;
+  }
+  .sign .brand { padding-bottom: 18px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+  .sign :is(input, button) { min-height: 44px; }
+  .rail a.active { box-shadow: inset 3px 0 0 #75edcf; }
+  :where(.rail, .sign, main, dialog) :is(a, button, summary, [tabindex="0"]):focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 3px;
+  }
+  .rail a:focus-visible { outline-color: #82f1da; outline-offset: -2px; }
+  .metric strong, th, td { font-variant-numeric: tabular-nums; }
+  #app > .loading:only-child, #page > .loading:only-child {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-height: 32vh;
+  }
+  #app > .loading:only-child::before, #page > .loading:only-child::before {
+    content: "";
+    flex: 0 0 18px;
+    height: 18px;
+    border: 2px solid var(--line);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+  }
+}
+@media screen and (max-width: 600px) {
+  .sign input { font-size: 16px; }
+  .sign > .panel { padding: clamp(16px, 5vw, 22px); }
+  .sign small { line-height: 1.65; }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  #app > .loading:only-child::before, #page > .loading:only-child::before {
+    animation: dcms-loading 0.9s linear infinite;
+  }
+}
+@keyframes dcms-loading { to { transform: rotate(1turn); } }

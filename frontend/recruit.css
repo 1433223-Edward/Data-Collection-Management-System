@@ -187,3 +187,223 @@
     font-size: 11px;
   }
 }
+
+.recruit [hidden] {
+  display: none !important;
+}
+.recruit :is(input[type='checkbox'], input[type='radio']) {
+  flex: 0 0 19px;
+  width: 19px;
+  height: 19px;
+}
+.recruit :is(.btn, button) {
+  min-height: 44px;
+  white-space: normal;
+}
+.recruit :is(summary, .rec-check) {
+  cursor: pointer;
+  min-height: 44px;
+  padding-block: 9px;
+  font-weight: 500;
+}
+.recruit :is(summary, .rec-answer) {
+  color: var(--accent);
+}
+.recruit label {
+  min-width: 0;
+  font-size: 14px;
+}
+.recruit .rec-check {
+  font-size: 15px;
+}
+.recruit .rec-center {
+  text-align: center;
+}
+.rec-route {
+  list-style: none;
+  counter-reset: route;
+  padding: 0;
+  margin: 0;
+}
+.rec-route li {
+  padding: 1px 0 18px 44px;
+  position: relative;
+}
+.rec-route li:last-child {
+  padding-bottom: 2px;
+}
+.rec-route li::before {
+  counter-increment: route;
+  content: counter(route, decimal-leading-zero);
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  font-weight: 650;
+  color: var(--accent);
+  background: var(--light);
+  border-radius: 10px;
+}
+.rec-route small,
+.rec-candidate small {
+  display: block;
+}
+.rec-warning {
+  color: #93451f;
+  background: #fff2df;
+  padding: 12px;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.dark .rec-warning {
+  color: #ffd6a3;
+  background: #423529;
+}
+.rec-counter {
+  position: sticky;
+  top: env(safe-area-inset-top, 0);
+  padding-block: 10px;
+  z-index: 2;
+}
+.rec-counter .bar {
+  margin-top: 6px;
+}
+.rec-counter [role='status'] {
+  color: var(--accent);
+  font-weight: bold;
+}
+.recruit .rec-question {
+  background: var(--surface);
+  padding: 14px;
+}
+.rec-question legend {
+  background: var(--surface);
+  border-radius: 4px;
+  color: var(--accent);
+  font-size: 13px;
+}
+.recruit .rec-question h3 {
+  font-size: 16px;
+  margin-bottom: 10px;
+}
+.rec-question img {
+  width: min(100%, 480px);
+  display: block;
+  margin: auto;
+}
+.recruit .rec-question label {
+  font-size: 15px;
+  min-height: 48px;
+  margin-top: 8px;
+  padding: 8px;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  transition: background-color 0.12s;
+}
+.recruit .rec-question label:has(input:checked) {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--light);
+  font-weight: 600;
+}
+.rec-score {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.rec-score b {
+  font-size: 28px;
+}
+.rec-score small {
+  margin-left: auto;
+}
+.rec-actions,
+.rec-filters,
+.rec-counts,
+.rec-upload {
+  display: grid;
+  gap: 12px;
+  align-items: center;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.rec-full {
+  display: block;
+  width: 100%;
+}
+.rec-management {
+  width: min(100%, 1060px);
+}
+.rec-management .rec-switch button {
+  flex: 1;
+}
+.rec-counts {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.rec-counts button {
+  flex-direction: column;
+  padding: 10px 3px;
+  font-size: 13px;
+}
+.rec-counts button[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--light);
+}
+.rec-counts strong {
+  font-size: 22px;
+}
+.rec-candidate {
+  display: grid;
+  align-items: start;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.4fr) minmax(0, 1.6fr);
+  border-top: 1px solid var(--line);
+  gap: 10px;
+  padding-block: 16px;
+}
+.rec-candidate .toolbar {
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+}
+.rec-candidate .toolbar:empty {
+  display: none;
+}
+.rec-candidate details {
+  font-size: 13px;
+}
+.rec-candidate details p {
+  white-space: pre-line;
+}
+.rec-management summary {
+  font-weight: 600;
+}
+.rec-filters {
+  grid-template-columns: minmax(0, 1fr) minmax(132px, 25%);
+}
+@media (max-width: 680px) {
+  .rec-candidate {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rec-candidate details[open] {
+    grid-column: 1 / -1;
+  }
+  .rec-filters,
+  .rec-upload {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rec-counts {
+    gap: 5px;
+  }
+  .rec-counts button {
+    font-size: 12px;
+  }
+  .rec-score small {
+    margin-left: 0;
+  }
+  .rec-management .rec-share img {
+    width: 180px;
+  }
+}

@@ -6,6 +6,7 @@ import json
 from collections import defaultdict
 from datetime import date
 from decimal import Decimal as D
+from fractions import Fraction
 from io import BytesIO
 from statistics import median
 
@@ -18,16 +19,67 @@ from .pay_rules import DEFAULT, LEGACY, MULTI, amount, calculate, dec, validate,
 from .pay_service import dump, group, recalc, rule_for, save_quality, settle
 
 router = APIRouter()
+STUDENT_RATES = (
+    "model",
+    "basis",
+    "comp",
+    "base",
+    "upload1",
+    "upload2",
+    "tier1",
+    "tier2",
+    "tier3",
+    "temp",
+    "legacyBase",
+    "legacyBonus",
+    "legacyStep",
+    "floor",
+    "cap",
+    "threshold",
+)
 
 
 @router.get("/payroll/public")
-def public(c=Depends(public_ctx)):
+def public(c=Depends(public_ctx), student: bool = False):
     version, rule = rule_for(c, today())
+    if student:
+        return {"rule": {k: rule[k] for k in STUDENT_RATES}}
     return dict(version=version, rule=rule)
 
 
-@router.post("/payroll/simulate")
-def simulate(data: dict, c=Depends(public_ctx)):
+def _minute_hours(value):
+    if type(value) is not int or not 0 <= value <= 1440:
+        fail("时长请填 0 到 1440 之间的整数分钟")
+    return Fraction(value, 60)
+
+
+def _simulation_hours(data):
+    if "uploaded_minutes" not in data:
+        if "passed_minutes" in data or "gap_minutes" in data:
+            fail("按分钟试算时请填写上传分钟数")
+        u = dec(data["uploaded"], 24)
+        e = u * dec(data["rate"], 100) / 100
+        return u, e, e + dec(data.get("gap", 0), u - e)
+
+    if "uploaded" in data or "gap" in data:
+        fail("请统一按分钟填写时长")
+    if ("rate" in data) == ("passed_minutes" in data):
+        fail("通过比例和通过分钟数请选择其中一种填写")
+    uploaded = _minute_hours(data["uploaded_minutes"])
+    if "rate" in data:
+        percent = dec(data["rate"], 100)
+        if percent.as_tuple().exponent < -2:
+            fail("通过比例最多保留两位小数")
+        passed = uploaded * Fraction(percent) / 100
+    else:
+        passed = _minute_hours(data["passed_minutes"])
+    gap = _minute_hours(data.get("gap_minutes", 0))
+    if passed + gap > uploaded:
+        fail("通过时间与只因触觉问题未通过的时间相加不能超过上传时间")
+    return uploaded, passed, passed + gap
+
+
+def _estimate(data, c, *, with_curve):
     _, rule = rule_for(c, today())
     if type(data.get("holiday")) is not bool or data.get("kind") not in (
         "早班",
@@ -37,41 +89,39 @@ def simulate(data: dict, c=Depends(public_ctx)):
         *MULTI,
     ):
         fail("请检查计薪日和班型")
-    u = dec(data["uploaded"], 24)
-    e = u * dec(data["rate"], 100) / 100
-    i = e + dec(data.get("gap", 0), u - e)
-    return calculate(
-        rule,
-        data["kind"],
-        data["holiday"],
-        u,
-        e,
-        i,
-        allowance_minutes=data.get("minutes"),
-    )
+    u, e, i = _simulation_hours(data)
+
+    def estimate(strict, ignored):
+        return calculate(
+            rule,
+            data["kind"],
+            data["holiday"],
+            u,
+            strict,
+            ignored,
+            allowance_minutes=data.get("minutes"),
+        )
+
+    def cost(strict):
+        test = estimate(strict, strict)
+        number = Fraction if isinstance(strict, Fraction) else D
+        return amount(number(test["total"]) / strict)
+
+    result = estimate(e, i)
+    if with_curve:
+        result["curve"] = [cost(u * n / 10) for n in range(1, 11)] if u else []
+    return result
+
+
+@router.post("/payroll/simulate")
+def simulate(data: dict, c=Depends(public_ctx)):
+    return _estimate(data, c, with_curve=False)
 
 
 @router.post("/payroll/curve")
 def curve(data: dict, c=Depends(ctx)):
     require(c, "pay")
-    result = simulate(data, c)
-    _, rule = rule_for(c, today())
-    u = dec(data["uploaded"], 24)
-
-    def cost(e):
-        test = calculate(
-            rule,
-            data["kind"],
-            data["holiday"],
-            u,
-            e,
-            e,
-            allowance_minutes=data.get("minutes"),
-        )
-        return amount(D(test["total"]) / e)
-
-    result["curve"] = [cost(u * i / 10) for i in range(1, 11)] if u else []
-    return result
+    return _estimate(data, c, with_curve=True)
 
 
 def authorize(c, uid):

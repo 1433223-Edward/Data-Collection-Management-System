@@ -14,7 +14,7 @@ from .core import (
     one,
     password,
     save,
-    root_id,
+    manager_ids,
     audit,
     ROLES,
 )
@@ -91,7 +91,9 @@ def create_user(
 
 
 @router.get("/applications/public")
-def public(c=Depends(public_ctx)):
+def public(c=Depends(public_ctx), student: bool = False):
+    if student:
+        return {"demo": setting(c, "demo", False)}
     brand = setting(c, "brand", {})
     return dict(
         brand={k: brand[k] for k in ("name", "logo") if k in brand},
@@ -129,6 +131,7 @@ def users(c=Depends(ctx)):
     return rows(
         c,
         """select u.id,u.username,u.name,u.role,u.status,u.qualified,u.skills,u.created,u.major,u.grade,u.mentor,
+    exists(select 1 from onboarding_members where user_id=u.id) onboarding,
     a.school,a.availability,a.flex,a.period,a.extra,a.note,case when ? then a.contact else '••••' end contact,r.referrer
     from users u left join applications a on a.user_id=u.id left join referrals r on r.user_id=u.id
     where u.site_id=? and (? or u.mentor=? or u.id=?) order by u.created desc,u.id desc""",
@@ -196,8 +199,12 @@ def profile(uid: int, c=Depends(ctx)):
 def edit(uid: int, data: dict, c=Depends(ctx)):
     require(c, "manage")
     u = person(c, uid)
-    if uid == root_id(c):
-        fail("原始管理员不能停用或降级", 403)
+    if u["role"] == "admin" and uid in manager_ids(c):
+        fail("最高管理员不能通过账号页面停用或降级", 403)
+    if u["role"] == "applicant" and one(
+        c, "select user_id from onboarding_members where user_id=?", (uid,)
+    ):
+        fail("请从报名管理核验新人的培训与现场实操", 409)
     if "role" in data:
         role = data["role"]
         if role not in ROLES or set(data) - {"role", "reason"}:

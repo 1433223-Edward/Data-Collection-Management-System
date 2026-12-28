@@ -215,7 +215,16 @@ def detail(scene: str, bid: int, c=Depends(local)):
             from .field_roster import matches, directory
             from .xdata_check import UP, PASS
 
-            allowed = matches(data["reports"]["collectors"], directory(c))
+            from .newcomers import Newcomers, permitted
+
+            members = directory(c)
+            allowed = matches(data["reports"]["collectors"], members)
+            extra = {}
+            if (permitted(c) and b["basis"] == "captured"
+                    and b["status"] == "已对账" and not b["error"]):
+                newcomers = Newcomers(c, members)
+                newcomers.collect(data, None)
+                extra["newcomers"] = newcomers.result()
             items = [
                 r for r in data["split"] if r["contribution"]["identity_id"] in allowed
             ]
@@ -230,6 +239,7 @@ def detail(scene: str, bid: int, c=Depends(local)):
                 strict=hours(PASS),
                 people=len({r["contribution"]["identity_id"] for r in items}),
                 pending=sum(r["uploaded_count"] - r["screened_count"] for r in items),
+                **extra,
             )
         data["pages"] = rows(
             a,

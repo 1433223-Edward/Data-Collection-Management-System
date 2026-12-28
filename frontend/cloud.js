@@ -1,4 +1,5 @@
-import { api, request, esc, today, options, download, user } from './ui.js'
+import { api, request, esc, today, options, download, user, can } from './ui.js'
+import { showNewcomers } from './newcomers.js'
 
 const offset = (n) => new Date(Date.parse(today()) + n * 86400000).toISOString().slice(0, 10)
 const label = (b) => `#${b.id}　${b.start} 至 ${b.end} · ${b.basis === 'captured' ? '采集日' : '上传日'}`
@@ -14,6 +15,7 @@ const fmt = (stamp) =>
   new Date(stamp).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })
 export async function cloudWorkspace(el, showSnapshot, names) {
   const operating = !!user.cloudScene
+  const viewOnly = user.readOnly && !(operating && can('cloud_sync'))
   const destination = user.role === 'lead' ? '#tasks' : '#overview'
   const destinationTitle = user.role === 'lead' ? '任务进度' : '运营总览'
   let runId = 0
@@ -21,14 +23,14 @@ export async function cloudWorkspace(el, showSnapshot, names) {
   function signIn(msg = '') {
     ++runId
     el.innerHTML = `<section class="panel cloud-login"><div class="stack"><span class="cloud-label">XData　/　预发布环境</span>
-    <h2>登录云平台</h2><p class="muted">使用开通统计权限的 XData 账号。${user.readOnly ? '当前账号只读，登录后可以查看已同步的历史批次。' : '登录后即可拉取授权场景的新数据。'}</p>
+    <h2>登录云平台</h2><p class="muted">使用开通统计权限的 XData 账号。${viewOnly ? '当前账号只读，登录后可以查看已同步的历史批次。' : '登录后选择日期，点击「拉取并分析」才会同步新数据。'}</p>
     <form id="cloud-login" autocomplete="off" class="stack"><label>云平台账号<input required maxlength="256" name="username" autocomplete="off" placeholder="请输入预发布账号"></label>
     <label>云平台密码<input required maxlength="1024" type="password" name="password" autocomplete="off" placeholder="仅用于本次登录"></label>
     <div role="alert" class="cloud-error">${esc(msg)}</div><button class="primary">登录并获取场景</button></form>
     <small>连接 kyklos.staging.ixsparkai.com<br>DCMS 不保存云平台密码。闲置 30 分钟或退出 DCMS 后需重新登录。</small></div>
     <aside class="stack"><h2>按采集日或上传日分析</h2>
     ${
-      user.readOnly
+      viewOnly
         ? '<small>拉取和同步由有编辑权限的同事操作。</small><a class="btn" href="#overview">查看运营总览</a>'
         : operating
           ? `<div><b>已同步数据</b><p>查看已同步的产出无需重新登录云平台。</p><a class="btn primary" href="${destination}">查看${destinationTitle}</a></div><div><b>更新数据</b><p>按采集日拉取并对账后，最新结果自动更新总览和分析。上传日仅用于对照。</p></div>`
@@ -62,6 +64,7 @@ export async function cloudWorkspace(el, showSnapshot, names) {
     if (!scenes.length) return signIn()
     el.innerHTML = `<section class="panel stack cloud-ops">
     <header><div class="toolbar"><h2>XData</h2><span class="badge">预发布已连接</span><select aria-label="授权场景" id="scene">${options(Object.fromEntries(scenes.map((s) => [s.id, s.name + ' · #' + s.id])))}</select></div><button id="disconnect">退出云平台</button></header>
+    <div class="toolbar"><b>北京时间 · 今天 ${today()}</b><small id="last-capture"></small></div>
     <form id="cloud-span" class="stack">
     <div class="toolbar" id="periods">${Object.keys(periods)
       .map((s) => `<button type="button">${s}</button>`)
@@ -70,7 +73,7 @@ export async function cloudWorkspace(el, showSnapshot, names) {
     <label>日期口径<select name="basis"><option value="captured">采集日</option><option value="uploaded">上传日</option></select></label>
     <button class="primary" id="sync-cloud">拉取并分析</button></div>
     <small id="range-note"></small>
-    ${operating && user.fieldSite ? `<small>按授权场景和日期拉取，不限设备号。运营总览、档案和工资在本地按${esc(user.fieldSite)}名单匹配。</small>` : ''}
+    ${operating && user.fieldSite ? `<small>总览和工资按${esc(user.fieldSite)}正式名单统计。${can('newcomers') || can('manage') ? '选择「采集日」可查看现场新人。' : ''}</small>` : ''}
     ${
       operating
         ? `<a href="${destination}">查看已同步的${destinationTitle} →</a>`
@@ -92,7 +95,7 @@ export async function cloudWorkspace(el, showSnapshot, names) {
       working = false
     const path = () => '/cloud/' + scene.value
     function note() {
-      if (user.readOnly) return
+      if (viewOnly) return
       let n = 1 + (Date.parse(v.end.value) - Date.parse(v.start.value)) / 86400000
       const fits =
         batch &&
@@ -105,7 +108,7 @@ export async function cloudWorkspace(el, showSnapshot, names) {
         v.cut.options[1].textContent = batch ? '批次 #' + batch.id + ' 截止时间' : '当前批次'
       }
       q('#range-note').textContent =
-        (n > 0 ? '共 ' + n + ' 天 · 上海时间，含首尾日期。' : '请检查日期。') +
+        (n > 0 ? '共 ' + n + ' 天 · 北京时间，含首尾日期。' : '请检查日期。') +
         (operating
           ? ' 每批最多 31 天。采集日拉取后更新运营指标，上传日只做对照。'
           : ' 分析每批最多 31 天，报表单独保存，不写入成绩。')
@@ -151,11 +154,11 @@ export async function cloudWorkspace(el, showSnapshot, names) {
     async function show(list, id, fill) {
       batch = list.find((x) => x.id === +id) || list[0] || null
       if (!batch) {
-        stored.innerHTML = `<section class="panel empty">当前场景暂无本地批次。${user.readOnly ? '' : '请选择日期后拉取。'}</section>`
+        stored.innerHTML = `<section class="panel empty">当前场景暂无本地批次。${viewOnly ? '' : '请选择日期后拉取。'}</section>`
         note()
         return
       }
-      if (fill && !user.readOnly) {
+      if (fill && !viewOnly) {
         v.start.value = batch.start
         v.end.value = batch.end
         v.basis.value = batch.basis
@@ -165,8 +168,8 @@ export async function cloudWorkspace(el, showSnapshot, names) {
         }
       }
       note()
-      stored.innerHTML = `<div class="toolbar"><h2>已保存的分析</h2><select aria-label="历史批次" id="history">${list.map((x) => `<option value="${x.id}" ${x.id === batch.id ? 'selected' : ''}>${esc(label(x))}</option>`).join('')}</select><small>截止 ${esc(fmt(batch.cutoff))} · 上海时间</small></div><div class="stack" id="report">读取已核验快照…</div>`
-      q('#history').onchange = (e) => busy('正在读取快照…', () => show(list, e.target.value, true))
+      stored.innerHTML = `<div class="toolbar"><h2>历史批次</h2><select aria-label="历史批次" id="history">${list.map((x) => `<option value="${x.id}" ${x.id === batch.id ? 'selected' : ''}>${esc(label(x))}</option>`).join('')}</select><small>该批数据截至 ${esc(fmt(batch.cutoff))}（北京时间）</small></div><div class="stack" id="report">读取已核验快照…</div>`
+      q('#history').onchange = (e) => busy('正在读取快照…', () => show(list, e.target.value, !operating))
       const box = q('#report')
       try {
         const data = await api(path() + '/batch/' + batch.id)
@@ -182,8 +185,14 @@ export async function cloudWorkspace(el, showSnapshot, names) {
             ]
               .map(([k, v]) => `<div class="metric"><small>${k}</small><strong>${v}</strong></div>`)
               .join('')}</div>
-            <small>仅统计现场名单内的账号。总览按采集日取最新批次，历史批次的审核结果可能有变化。</small>
+            <small>以上仅统计正式名单内的账号。总览按采集日取最新批次，历史批次的审核结果可能有变化。</small>
             <div class="toolbar"><a href="${destination}">${destinationTitle} →</a><a href="#users">人员管理 →</a></div></section>`
+          if (data.newcomers) {
+            const panel = document.createElement('section')
+            panel.className = 'panel stack'
+            box.append(panel)
+            showNewcomers(panel, data.newcomers)
+          }
         } else showSnapshot(box, data, batch, false, true)
       } catch (e) {
         box.textContent = '当前批次读取失败'
@@ -194,7 +203,25 @@ export async function cloudWorkspace(el, showSnapshot, names) {
       stored.innerHTML = ''
       batch = null
       note()
-      await show(await api(path() + '/history'), id, true)
+      const list = await api(path() + '/history')
+      const latest = list
+        .filter((b) => b.basis === 'captured' && b.status === '已对账' && !b.error && b.end <= today())
+        .sort((a, b) => b.end.localeCompare(a.end) || Date.parse(b.cutoff) - Date.parse(a.cutoff))[0]
+      q('#last-capture').textContent = latest
+        ? '最近保存的采集日为 ' + latest.end + (latest.end === today() ? '，可再次拉取今天的数据。' : '。')
+        : '暂无按采集日保存的批次。'
+      if (operating && !viewOnly && !id) {
+        // Re-fetch an unfinished last day, then continue through today (31-day limit).
+        const cutoffDay = latest && new Date(Date.parse(latest.cutoff) + 8 * 3600000).toISOString().slice(0, 10)
+        const next = latest && cutoffDay > latest.end
+          ? new Date(Date.parse(latest.end) + 86400000).toISOString().slice(0, 10)
+          : latest?.end || today()
+        v.start.value = next < offset(-30) ? offset(-30) : next > today() ? today() : next
+        v.end.value = today()
+        v.basis.value = 'captured'
+        if (next < offset(-30)) q('#last-capture').textContent += '已选最近 31 天，更早日期需分批补拉。'
+      }
+      await show(list, id, !operating)
     }
     scene.onchange = () => busy('正在核对场景授权…', () => history())
     q('#disconnect').onclick = () =>
@@ -202,9 +229,9 @@ export async function cloudWorkspace(el, showSnapshot, names) {
         await api('/cloud/logout', {})
         signIn()
       })
-    if (user.readOnly) {
+    if (viewOnly) {
       const note = document.createElement('small')
-      note.textContent = '当前账号只读，可切换授权场景并查阅已同步的历史批次。'
+      note.textContent = '当前账号只读，可查阅历史批次。请联系有云端同步权限的同事拉取新数据。'
       f.replaceWith(note)
       return busy('正在读取本地批次…', () => history())
     }

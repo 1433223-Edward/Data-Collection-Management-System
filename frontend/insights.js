@@ -92,7 +92,7 @@ export async function operating(page, el, f = {}, previousTab) {
     pending: '待筛',
     passRate: ['已筛通过率', (x) => ratio(x.passRate)],
   }
-  const nav = `<form class="panel stack cloud-filters"><div class="toolbar"><strong>采集范围</strong><input type="date" aria-label="开始日期" name="start" required value="${r.start}">至<input type="date" aria-label="结束日期" name="end" required value="${r.end}"><button class="primary">查询</button><button type="button" id="latest-cloud">最近同步</button><div class="grow"></div><a class="btn" href="#xdata">${user.readOnly ? '查看云端批次' : '更新云端数据'}</a></div></form>`
+  const nav = `<form class="panel stack cloud-filters"><div class="toolbar"><strong>采集范围</strong><input type="date" aria-label="开始日期" name="start" required value="${r.start}">至<input type="date" aria-label="结束日期" name="end" required value="${r.end}"><button class="primary">查询</button><button type="button" id="latest-cloud">最近同步</button><div class="grow"></div><a class="btn" href="#xdata">${user.readOnly && !can('cloud_sync') ? '查看云端批次' : '更新云端数据'}</a></div></form>`
   const site = r.fieldSite ? `<span class="badge">${esc(r.fieldSite)} · 仅限名单内</span> ` : ''
   const focus = { overview: '按天看全场产出和审核进度' }[page]
   const info = `<header><small>${site}${focus ? focus + ' · ' : ''}场景 ${esc(r.scene)} · 已同步 ${r.daysCovered} / ${r.daysRequested} 天${r.daysCovered < r.daysRequested ? ' · 缺少快照的日期不参与计算' : ''}${available ? ' · 最新截止 ' + esc(stamp(r.cutoff)) : ''}</small>${page === 'overview' ? '<a href="#analytics">查看详细分析 →</a>' : ''}</header>`
